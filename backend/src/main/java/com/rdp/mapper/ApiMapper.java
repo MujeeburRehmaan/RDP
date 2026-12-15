@@ -26,13 +26,14 @@ public class ApiMapper {
                 r.getDonation().getDonor().getId(), r.getDonation().getDonor().getName(),
                 r.getRecipient().getId(), r.getRecipient().getName(), r.getDonation().getPickupAddress(),
                 r.getDonation().getLatitude(), r.getDonation().getLongitude(), r.getQuantity(), r.getMessage(),
+                List.copyOf(r.getDonation().getImageUrls()),
                 r.getStatus(), r.getCreatedAt(), r.getUpdatedAt(), false, false);
     }
     public RequestView request(DonationRequest r, boolean donorReviewed, boolean recipientReviewed) {
         RequestView base = request(r);
         return new RequestView(base.id(), base.donationId(), base.donationTitle(), base.donorId(), base.donorName(),
                 base.recipientId(), base.recipientName(), base.pickupAddress(), base.pickupLatitude(),
-                base.pickupLongitude(), base.quantity(), base.message(), base.status(),
+                base.pickupLongitude(), base.quantity(), base.message(), base.donationImageUrls(), base.status(),
                 base.createdAt(), base.updatedAt(), donorReviewed, recipientReviewed);
     }
     public RatingView rating(Rating r) {
@@ -43,7 +44,8 @@ public class ApiMapper {
     }
     public MessageView message(ChatMessage m) {
         return new MessageView(m.getId(), m.getConversation().getId(), m.getSender().getId(),
-                m.getSender().getName(), m.getBody(), m.getKind() == null ? MessageKind.TEXT : m.getKind(),
+                m.getSender().getName(), m.getBody(), m.getEditedAt() != null,
+                m.getKind() == null ? MessageKind.TEXT : m.getKind(),
                 m.getAttachmentUrl(), m.getLatitude(), m.getLongitude(), m.getReadAt(), m.getCreatedAt());
     }
     public NotificationView notification(AppNotification n) {
@@ -54,8 +56,11 @@ public class ApiMapper {
         return new ReportView(r.getId(), r.getReporter().getId(), r.getReporter().getName(),
                 r.getReportedUser() == null ? null : r.getReportedUser().getId(),
                 r.getReportedUser() == null ? null : r.getReportedUser().getName(),
+                r.getReportedUser() == null ? null : r.getReportedUser().getRole(),
+                r.getReportedUser() == null ? null : r.getReportedUser().getStatus(),
                 r.getDonation() == null ? null : r.getDonation().getId(),
                 r.getDonation() == null ? null : r.getDonation().getTitle(),
+                r.getConversation() == null ? null : r.getConversation().getId(),
                 r.getReason(), r.getDetails(), r.getStatus(), r.getCreatedAt());
     }
 }

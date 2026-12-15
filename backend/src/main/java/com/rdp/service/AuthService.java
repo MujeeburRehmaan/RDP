@@ -77,6 +77,15 @@ public class AuthService {
     }
 
     @Transactional
+    public void changePassword(String email, PasswordChangeInput input) {
+        AppUser user = users.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> ApiException.notFound("Account not found."));
+        if (!passwords.matches(input.currentPassword(), user.getPasswordHash()))
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Current password is incorrect.");
+        user.setPasswordHash(passwords.encode(input.newPassword()));
+    }
+
+    @Transactional
     public void resetPassword(PasswordRecoveryInput input, String remoteAddress) {
         String username = input.username().trim();
         String key = username.toLowerCase(Locale.ROOT) + "|" + (remoteAddress == null ? "unknown" : remoteAddress);

@@ -1,6 +1,6 @@
 # Firebase push setup
 
-ShareKind now registers the signed-in Android device with FCM and the backend sends the saved notification through Firebase. Push cannot be delivered until both sides use the same Firebase project.
+In-app notifications are saved by the backend. The Android app also raises a local popup for new notifications while it is open. Background/closed-app push notifications require both sides to use the same Firebase project. This project defaults to FCM disabled until you add both Firebase configuration files below.
 
 1. In Firebase Console, create or select a project and add an Android app with package name `edu.rdp.resource_distribution_app`.
 2. Download that app's `google-services.json` and put it at `mobile/android/app/google-services.json`. The app applies the Google Services Gradle plugin when this file exists.

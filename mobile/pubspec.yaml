@@ -72,6 +72,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/audio/sharekind_ringtone.wav
+    - assets/images/sharekind_logo.png
+    - assets/images/sharekind_mark.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -26,6 +26,12 @@ public class AuthController {
         auth.setSecurityAnswers(authentication.getName(), input);
         return Map.of("message", "Password recovery questions saved.");
     }
+    @PutMapping("/password")
+    public Map<String, String> changePassword(Authentication authentication,
+                                               @Valid @RequestBody PasswordChangeInput input) {
+        auth.changePassword(authentication.getName(), input);
+        return Map.of("message", "Password updated successfully.");
+    }
     @PostMapping("/password/reset")
     public Map<String, String> resetPassword(@Valid @RequestBody PasswordRecoveryInput input,
                                              HttpServletRequest request) {

@@ -46,6 +46,21 @@ public class ChatController {
     public ResponseEntity<MessageView> send(Authentication auth, @PathVariable Long id, @Valid @RequestBody MessageInput input) {
         return ResponseEntity.status(HttpStatus.CREATED).body(conversations.send(auth.getName(), id, input.body()));
     }
+    @PutMapping("/conversations/{id}/messages/{messageId}")
+    public ResponseEntity<MessageView> editMessage(Authentication auth, @PathVariable Long id,
+            @PathVariable Long messageId, @Valid @RequestBody MessageInput input) {
+        MessageView updated = conversations.editMessage(auth.getName(), id, messageId, input.body());
+        messaging.convertAndSend("/topic/conversations/" + id, updated);
+        return ResponseEntity.ok(updated);
+    }
+    @DeleteMapping("/conversations/{id}/messages/{messageId}")
+    public ResponseEntity<Void> deleteMessage(Authentication auth, @PathVariable Long id,
+            @PathVariable Long messageId) {
+        conversations.deleteMessage(auth.getName(), id, messageId);
+        messaging.convertAndSend("/topic/conversations/" + id,
+                Map.of("event", "message-deleted", "messageId", messageId));
+        return ResponseEntity.noContent().build();
+    }
     @PostMapping(value = "/conversations/{id}/voice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<MessageView> voice(Authentication auth, @PathVariable Long id, @RequestPart("file") MultipartFile file) {
         MessageView view = conversations.sendVoice(auth.getName(), id, file);

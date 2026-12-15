@@ -22,6 +22,8 @@ public final class ApiDtos {
                                        @NotBlank @Size(max = 120) String answer2,
                                        @NotBlank @Size(max = 120) String answer3,
                                        @NotBlank @Size(max = 120) String answer4) {}
+    public record PasswordChangeInput(@NotBlank String currentPassword,
+                                      @NotBlank @Size(min = 10, max = 72) String newPassword) {}
     public record PasswordRecoveryInput(@NotBlank String username,
                                         @NotBlank @Size(max = 120) String answer1,
                                         @NotBlank @Size(max = 120) String answer2,
@@ -70,6 +72,7 @@ public final class ApiDtos {
     public record RequestView(Long id, Long donationId, String donationTitle, Long donorId, String donorName,
                               Long recipientId, String recipientName, String pickupAddress,
                               Double pickupLatitude, Double pickupLongitude, Integer quantity, String message,
+                              List<String> donationImageUrls,
                               RequestStatus status, Instant createdAt, Instant updatedAt,
                               boolean donorReviewed, boolean recipientReviewed) {}
     public record DecisionInput(@NotNull RequestStatus status) {}
@@ -84,16 +87,17 @@ public final class ApiDtos {
                                    Instant lastMessageAt, long unreadCount) {}
     public record MessageInput(@NotBlank @Size(max = 4000) String body) {}
     public record MessageView(Long id, Long conversationId, Long senderId, String senderName,
-                              String body, MessageKind kind, String attachmentUrl, Double latitude,
+                              String body, boolean edited, MessageKind kind, String attachmentUrl, Double latitude,
                               Double longitude, Instant readAt, Instant createdAt) {}
     public record LocationShareInput(@NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
                                      @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude) {}
     public record NotificationView(Long id, NotificationType type, String title, String body,
                                    Long referenceId, boolean read, Instant createdAt) {}
     public record ReportInput(Long reportedUserId, Long donationId, @NotBlank @Size(max = 100) String reason,
-                              @Size(max = 2000) String details) {}
+                              @Size(max = 2000) String details, Long conversationId) {}
     public record ReportView(Long id, Long reporterId, String reporterName, Long reportedUserId,
-                             String reportedUserName, Long donationId, String donationTitle,
+                             String reportedUserName, Role reportedUserRole, AccountStatus reportedUserStatus,
+                             Long donationId, String donationTitle, Long conversationId,
                              String reason, String details, ReportStatus status, Instant createdAt) {}
     public record UserStatusInput(@NotNull AccountStatus status) {}
     public record UserRoleInput(@NotNull Role role) {}

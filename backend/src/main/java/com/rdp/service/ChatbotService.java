@@ -31,9 +31,25 @@ public class ChatbotService {
     public ChatbotReply reply(String email, String message) {
         AppUser user = current.require(email);
         String question = message.toLowerCase(Locale.ROOT);
+        if (user.getRole() == Role.ADMIN) {
+            String answer = adminAnswer(question);
+            if (answer != null) return new ChatbotReply(answer, "admin-help");
+        }
         if (asksAboutRequests(question)) return new ChatbotReply(requestSummary(user), "live-requests");
         if (asksAboutAvailableItems(question)) return new ChatbotReply(availableItems(user, question), "live-listings");
         return new ChatbotReply(provider.answer(message), provider.name());
+    }
+
+    private String adminAnswer(String q) {
+        if (q.contains("report"))
+            return "Open Admin > Reports to search and review community reports, then update each report's status or take the appropriate moderation action.";
+        if (q.contains("suspend") || q.contains("ban"))
+            return "Open Admin > Accounts, search for the person, and choose Suspend or Ban. Suspension is temporary and reversible; a ban permanently blocks the account.";
+        if (q.contains("listing") || q.contains("donation"))
+            return "Open Admin > Listings to search community listings and remove content that violates the app rules.";
+        if (q.contains("admin") || q.contains("promot"))
+            return "Open Admin > Accounts, select a trusted user, and choose Make app admin. Admins can manage accounts, listings, and reports.";
+        return null;
     }
 
     private boolean asksAboutRequests(String q) {

@@ -19,6 +19,8 @@ public class UserReport {
     private AppUser reportedUser;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "donation_id")
     private Donation donation;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "conversation_id")
+    private Conversation conversation;
     @Column(nullable = false, length = 100)
     private String reason;
     @Column(length = 2000)

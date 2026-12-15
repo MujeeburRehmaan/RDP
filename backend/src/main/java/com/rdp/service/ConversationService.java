@@ -113,6 +113,44 @@ public class ConversationService {
     }
 
     @Transactional
+    public MessageView editMessage(String email, Long conversationId, Long messageId, String body) {
+        AppUser actor = current.require(email);
+        Conversation conversation = findConversation(conversationId);
+        requireParticipant(conversation, actor);
+        ChatMessage message = messages.findById(messageId)
+                .orElseThrow(() -> ApiException.notFound("Message not found."));
+        if (!message.getConversation().getId().equals(conversation.getId()))
+            throw ApiException.notFound("Message not found in this conversation.");
+        if (!message.getSender().getId().equals(actor.getId()))
+            throw ApiException.forbidden("You can only edit your own messages.");
+        if (message.getKind() != MessageKind.TEXT)
+            throw ApiException.badRequest("Only text messages can be edited.");
+        String text = body == null ? "" : body.trim();
+        if (text.isBlank() || text.length() > 4000)
+            throw ApiException.badRequest("A message must contain 1 to 4,000 characters.");
+        message.setBody(text);
+        message.setEditedAt(Instant.now());
+        return mapper.message(messages.saveAndFlush(message));
+    }
+
+    @Transactional
+    public void deleteMessage(String email, Long conversationId, Long messageId) {
+        AppUser actor = current.require(email);
+        Conversation conversation = findConversation(conversationId);
+        requireParticipant(conversation, actor);
+        ChatMessage message = messages.findById(messageId)
+                .orElseThrow(() -> ApiException.notFound("Message not found."));
+        if (!message.getConversation().getId().equals(conversation.getId()))
+            throw ApiException.notFound("Message not found in this conversation.");
+        if (!message.getSender().getId().equals(actor.getId()))
+            throw ApiException.forbidden("You can only delete your own messages.");
+        String attachmentUrl = message.getAttachmentUrl();
+        messages.delete(message);
+        messages.flush();
+        storage.deleteChatAttachment(attachmentUrl);
+    }
+
+    @Transactional
     public MessageView sendVoice(String email, Long conversationId, MultipartFile file) {
         AppUser actor = current.require(email);
         Conversation c = findConversation(conversationId);

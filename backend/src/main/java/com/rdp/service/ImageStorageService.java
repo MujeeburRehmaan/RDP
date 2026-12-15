@@ -75,6 +75,16 @@ public class ImageStorageService {
         if (!path.startsWith(root)) throw ApiException.notFound("Chat attachment not found.");
         return path;
     }
+    public void deleteChatAttachment(String attachmentUrl) {
+        if (attachmentUrl == null || attachmentUrl.isBlank()) return;
+        String filename = attachmentUrl.substring(attachmentUrl.lastIndexOf('/') + 1);
+        try {
+            Files.deleteIfExists(resolveChatAttachment(filename));
+        } catch (IOException ex) {
+            throw new ApiException(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
+                    "The message attachment could not be deleted.");
+        }
+    }
     public Path resolve(String filename) {
         if (filename == null || !filename.matches("[a-f0-9-]{36}\\.(png|jpg)")) throw ApiException.notFound("Image not found.");
         Path path = root.resolve(filename).normalize();

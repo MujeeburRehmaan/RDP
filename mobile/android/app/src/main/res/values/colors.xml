@@ -1,3 +1,4 @@
 <resources>
-    <color name="splash_background">#0C1114</color>
+    <color name="splash_background">#0A1715</color>
+    <color name="notification_accent">#55DFB9</color>
 </resources>

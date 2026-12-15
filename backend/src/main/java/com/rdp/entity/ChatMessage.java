@@ -25,6 +25,7 @@ public class ChatMessage {
     private String attachmentUrl;
     private Double latitude;
     private Double longitude;
+    private Instant editedAt;
     private Instant readAt;
     @CreationTimestamp @Column(nullable = false, updatable = false)
     private Instant createdAt;

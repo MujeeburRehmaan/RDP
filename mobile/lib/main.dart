@@ -35,26 +35,59 @@ Future<void> main() async {
 
 class PushNotifications {
   static final local = FlutterLocalNotificationsPlugin();
+  static final Set<String> shownNotificationKeys = {};
   static bool firebaseReady = false;
   static String? setupIssue;
 
-  static Future<void> initialize() async {
-    const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-    );
-    await local.initialize(settings: settings);
-    const channel = AndroidNotificationChannel(
-      'sharekind_updates',
-      'ShareKind updates',
-      description: 'Requests, messages, and pickup updates',
-      importance: Importance.high,
-    );
-    await local
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(channel);
+  static Future<void> showLocal({
+    required String key,
+    required String title,
+    required String body,
+  }) async {
+    if (!shownNotificationKeys.add(key)) return;
     try {
+      await local.show(
+        id: key.hashCode,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'sharekind_updates',
+            'ShareKind updates',
+            channelDescription: 'Requests, messages, and pickup updates',
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@drawable/ic_stat_sharekind',
+            color: ShareKindThemeController.instance.selected.primary,
+            largeIcon: DrawableResourceAndroidBitmap(
+              'sharekind_mark_foreground',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      debugPrint('Could not display a ShareKind notification: $error');
+    }
+  }
+
+  static Future<void> initialize() async {
+    try {
+      const settings = InitializationSettings(
+        android: AndroidInitializationSettings('@drawable/ic_stat_sharekind'),
+      );
+      await local.initialize(settings: settings);
+      const channel = AndroidNotificationChannel(
+        'sharekind_updates',
+        'ShareKind updates',
+        description: 'Requests, messages, and pickup updates',
+        importance: Importance.high,
+      );
+      final androidNotifications = local
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidNotifications?.createNotificationChannel(channel);
+      await androidNotifications?.requestNotificationsPermission();
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
       firebaseReady = true;
       await FirebaseMessaging.instance.requestPermission(
@@ -65,20 +98,13 @@ class PushNotifications {
       FirebaseMessaging.onMessage.listen((message) async {
         final notification = message.notification;
         if (notification == null) return;
-        await local.show(
-          id: message.hashCode,
-          title: notification.title,
-          body: notification.body,
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'sharekind_updates',
-              'ShareKind updates',
-              channelDescription: 'Requests, messages, and pickup updates',
-              importance: Importance.high,
-              priority: Priority.high,
-              icon: '@mipmap/ic_launcher',
-            ),
-          ),
+        await showLocal(
+          key:
+              message.data['notificationId']?.toString() ??
+              message.messageId ??
+              message.hashCode.toString(),
+          title: notification.title ?? 'ShareKind',
+          body: notification.body ?? 'You have a new update.',
         );
       });
       FirebaseMessaging.instance.onTokenRefresh.listen(
@@ -118,57 +144,208 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (Firebase.apps.isEmpty) await Firebase.initializeApp();
 }
 
-class RdpApp extends StatelessWidget {
-  const RdpApp({super.key});
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'ShareKind',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff19d5b2),
-        brightness: Brightness.dark,
-        primary: const Color(0xff20dfbd),
-        secondary: const Color(0xffffc66d),
-        surface: const Color(0xff171f23),
-      ),
+class ShareKindTheme {
+  const ShareKindTheme({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.primary,
+    required this.secondary,
+    required this.background,
+    required this.surface,
+    required this.brightness,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final Color primary;
+  final Color secondary;
+  final Color background;
+  final Color surface;
+  final Brightness brightness;
+
+  static const options = <ShareKindTheme>[
+    ShareKindTheme(
+      id: 'grove',
+      name: 'Grove',
+      description: 'ShareKind teal, dark and calm',
+      primary: Color(0xff55dfb9),
+      secondary: Color(0xffffc66d),
+      background: Color(0xff0a1715),
+      surface: Color(0xff142622),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'meadow',
+      name: 'Meadow',
+      description: 'Soft sage green on deep forest surfaces',
+      primary: Color(0xff83d7ae),
+      secondary: Color(0xffe0b36b),
+      background: Color(0xff101813),
+      surface: Color(0xff1b2820),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'ocean',
+      name: 'Ocean',
+      description: 'Deep blue with clear aqua accents',
+      primary: Color(0xff56c8ff),
+      secondary: Color(0xffffc66d),
+      background: Color(0xff0b1420),
+      surface: Color(0xff142438),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'orchid',
+      name: 'Orchid',
+      description: 'A rich violet night theme',
+      primary: Color(0xffc29aff),
+      secondary: Color(0xffffa7c8),
+      background: Color(0xff13101d),
+      surface: Color(0xff211a2d),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'sunrise',
+      name: 'Sunrise',
+      description: 'Amber and coral highlights over dark cocoa',
+      primary: Color(0xffffc779),
+      secondary: Color(0xffff9879),
+      background: Color(0xff19130f),
+      surface: Color(0xff292018),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'moss',
+      name: 'Moss',
+      description: 'Forest green with fresh lime accents',
+      primary: Color(0xffa8e06d),
+      secondary: Color(0xffe6bd72),
+      background: Color(0xff0d1510),
+      surface: Color(0xff18231a),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'ember',
+      name: 'Ember',
+      description: 'Warm coral on a deep charcoal canvas',
+      primary: Color(0xffff9b78),
+      secondary: Color(0xffffcf78),
+      background: Color(0xff17110f),
+      surface: Color(0xff251a17),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'sapphire',
+      name: 'Sapphire',
+      description: 'Clear periwinkle blue with midnight surfaces',
+      primary: Color(0xff8eaaff),
+      secondary: Color(0xff73d9cf),
+      background: Color(0xff0d1220),
+      surface: Color(0xff191f30),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'berry',
+      name: 'Berry',
+      description: 'Vivid rose accents with plum shadows',
+      primary: Color(0xffff8fbe),
+      secondary: Color(0xffc2a1ff),
+      background: Color(0xff170f18),
+      surface: Color(0xff261925),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'slate',
+      name: 'Slate',
+      description: 'Muted graphite with a golden highlight',
+      primary: Color(0xffe5c56f),
+      secondary: Color(0xff9dc8b4),
+      background: Color(0xff141512),
+      surface: Color(0xff22231e),
+      brightness: Brightness.dark,
+    ),
+    ShareKindTheme(
+      id: 'light_grove',
+      name: 'Light Grove',
+      description: 'Fresh white surfaces with evergreen highlights',
+      primary: Color(0xff176f5b),
+      secondary: Color(0xff96600e),
+      background: Color(0xffeff7f1),
+      surface: Color(0xffffffff),
+      brightness: Brightness.light,
+    ),
+    ShareKindTheme(
+      id: 'light_sky',
+      name: 'Light Sky',
+      description: 'Airy blue surfaces with warm terracotta accents',
+      primary: Color(0xff335fa9),
+      secondary: Color(0xffa14b33),
+      background: Color(0xfff2f6fd),
+      surface: Color(0xffffffff),
+      brightness: Brightness.light,
+    ),
+  ];
+
+  static ShareKindTheme getById(String? id) => options.firstWhere(
+    (theme) => theme.id == id,
+    orElse: () => options.first,
+  );
+
+  ThemeData build() {
+    final dark = brightness == Brightness.dark;
+    final outline = dark ? const Color(0xff29383c) : const Color(0xffdce7e0);
+    return ThemeData(
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: primary,
+            brightness: brightness,
+          ).copyWith(
+            primary: primary,
+            onPrimary: primary.computeLuminance() > .35
+                ? const Color(0xff101719)
+                : Colors.white,
+            secondary: secondary,
+            surface: surface,
+          ),
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xff0c1114),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xff0c1114),
+      scaffoldBackgroundColor: background,
+      appBarTheme: AppBarTheme(
+        backgroundColor: background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: Color(0xffedf5f0),
+          color: dark ? const Color(0xffedf5f0) : const Color(0xff15221d),
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xff151d21),
+        color: surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        elevation: dark ? 0 : 1,
         margin: const EdgeInsets.only(bottom: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Color(0xff253237)),
+          side: BorderSide(color: outline),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xff151d21),
+        fillColor: surface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xff29383c)),
+          borderSide: BorderSide(color: outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xff20dfbd), width: 1.5),
+          borderSide: BorderSide(color: primary, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -184,8 +361,8 @@ class RdpApp extends StatelessWidget {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xff11181c),
-        indicatorColor: const Color(0xff163d38),
+        backgroundColor: surface,
+        indicatorColor: primary.withValues(alpha: dark ? .18 : .13),
         elevation: 8,
         height: 72,
         labelTextStyle: WidgetStateProperty.resolveWith(
@@ -198,14 +375,82 @@ class RdpApp extends StatelessWidget {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xff171f23),
+        backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
+    );
+  }
+}
+
+class ShareKindThemeController extends ChangeNotifier {
+  ShareKindThemeController._() {
+    _restore();
+  }
+
+  static final instance = ShareKindThemeController._();
+  static const _storageKey = 'sharekind_theme';
+  ShareKindTheme selected = ShareKindTheme.options.first;
+
+  Future<void> _restore() async {
+    final saved = await Api.storage.read(key: _storageKey);
+    if (saved == null) return;
+    selected = ShareKindTheme.getById(saved);
+    notifyListeners();
+  }
+
+  Future<void> choose(ShareKindTheme theme) async {
+    selected = theme;
+    notifyListeners();
+    await Api.storage.write(key: _storageKey, value: theme.id);
+  }
+}
+
+class RdpApp extends StatelessWidget {
+  const RdpApp({super.key});
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: ShareKindThemeController.instance,
+    builder: (context, _) => MaterialApp(
+      title: 'ShareKind',
+      debugShowCheckedModeBanner: false,
+      theme: ShareKindThemeController.instance.selected.build(),
+      home: const Gate(),
     ),
-    home: const Gate(),
   );
 }
+
+Color get _appPrimary => ShareKindThemeController.instance.selected.primary;
+Color get _appSecondary => ShareKindThemeController.instance.selected.secondary;
+Color get _appBackground =>
+    ShareKindThemeController.instance.selected.background;
+Color get _appSurface => ShareKindThemeController.instance.selected.surface;
+Color get _appMuted =>
+    ShareKindThemeController.instance.selected.brightness == Brightness.dark
+    ? const Color(0xffaebdc0)
+    : const Color(0xff5d6c65);
+Color get _appText =>
+    ShareKindThemeController.instance.selected.brightness == Brightness.dark
+    ? const Color(0xffedf5f0)
+    : const Color(0xff15221d);
+Color get _appOutline =>
+    ShareKindThemeController.instance.selected.brightness == Brightness.dark
+    ? const Color(0xff354044)
+    : const Color(0xffdce7e0);
+Color get _appPrimaryContainer => _appPrimary.withValues(alpha: .15);
+Color get _appOnPrimary =>
+    ShareKindThemeController.instance.selected.brightness == Brightness.dark
+    ? const Color(0xff101719)
+    : Colors.white;
+Color get _appSuccess =>
+    ShareKindThemeController.instance.selected.brightness == Brightness.dark
+    ? const Color(0xff78d6a1)
+    : const Color(0xff24734d);
+Color get _appWarning => _appSecondary;
+Color get _appError =>
+    ShareKindThemeController.instance.selected.brightness == Brightness.dark
+    ? const Color(0xffff8794)
+    : const Color(0xffb63342);
 
 class Gate extends StatefulWidget {
   const Gate({super.key});
@@ -225,7 +470,7 @@ class _GateState extends State<Gate> {
   Future<void> _restore() async {
     try {
       await Api.instance.restore();
-      user = await Api.instance.me();
+      user = await Api.instance.me().timeout(const Duration(seconds: 6));
       Api.instance.role = user?['role']?.toString();
       Api.instance.userId = (user?['id'] as num?)?.toInt();
     } catch (_) {
@@ -259,57 +504,23 @@ class _StartupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff123b34), Color(0xff0c1114), Color(0xff091012)],
-        ),
-      ),
+    body: ColoredBox(
+      color: _appSurface,
       child: SafeArea(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                color: const Color(0xff20dfbd).withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(
-                  color: const Color(0xff20dfbd).withValues(alpha: .45),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xff20dfbd).withValues(alpha: .13),
-                    blurRadius: 34,
-                    spreadRadius: 3,
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.volunteer_activism_rounded,
-                color: Color(0xff20dfbd),
-                size: 48,
-              ),
+            Image(
+              image: AssetImage('assets/images/sharekind_logo.png'),
+              width: 300,
+              height: 226,
+              fit: BoxFit.contain,
             ),
-            const SizedBox(height: 22),
-            const Text(
-              'ShareKind',
-              style: TextStyle(
-                color: Color(0xffedf5f0),
-                fontSize: 30,
-                fontWeight: FontWeight.w900,
-                letterSpacing: .3,
-              ),
-            ),
-            const SizedBox(height: 7),
-            const Text(
+            SizedBox(height: 7),
+            Text(
               'Sharing resources. Strengthening community.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xffaebdc0), fontSize: 13),
+              style: TextStyle(color: _appMuted, fontSize: 13),
             ),
           ],
         ),
@@ -431,7 +642,7 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(
         () => error = e.response?.data is Map
             ? e.response!.data['message']?.toString() ?? 'Check your details.'
-            : 'Cannot reach the server. Start the backend and try again.',
+            : 'Cannot connect to the server. If it is running, rebuild with scripts/build-wifi-apk.ps1 while the phone and PC are on the same Wi-Fi.',
       );
     } finally {
       if (mounted) setState(() => busy = false);
@@ -477,10 +688,10 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) => Scaffold(
     body: Stack(
       children: [
-        const Positioned(
+        Positioned(
           top: -125,
           right: -110,
-          child: _AuthGlow(size: 310, color: Color(0x3320dfbd)),
+          child: _AuthGlow(size: 310, color: _appPrimary.withValues(alpha: .2)),
         ),
         SafeArea(
           child: LayoutBuilder(
@@ -498,19 +709,17 @@ class _AuthScreenState extends State<AuthScreen> {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: const Color(0xff123a34),
+                              color: _appSurface,
                               borderRadius: BorderRadius.circular(15),
-                              border: Border.all(
-                                color: const Color(0xff1e695d),
-                              ),
+                              border: Border.all(color: _appOutline),
                             ),
-                            child: const Icon(
-                              Icons.volunteer_activism_rounded,
-                              color: Color(0xff20dfbd),
+                            child: Image.asset(
+                              'assets/images/sharekind_mark.png',
+                              fit: BoxFit.cover,
                             ),
                           ),
                           const SizedBox(width: 11),
-                          const Column(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
@@ -526,7 +735,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 style: TextStyle(
                                   fontSize: 9,
                                   letterSpacing: 1.4,
-                                  color: Color(0xff20dfbd),
+                                  color: _appPrimary,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -555,18 +764,15 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ? 'Set recovery answers now, so you can get back in if you forget your password.'
                                   : 'Pass along what you no longer need, or find something useful nearby.')
                             : 'A friendly place to give useful items a second life.',
-                        style: const TextStyle(
-                          color: Color(0xffa9b8bb),
-                          height: 1.45,
-                        ),
+                        style: TextStyle(color: _appMuted, height: 1.45),
                       ),
                       const SizedBox(height: 22),
                       Container(
                         padding: const EdgeInsets.fromLTRB(19, 20, 19, 16),
                         decoration: BoxDecoration(
-                          color: const Color(0xff141c20),
+                          color: _appSurface,
                           borderRadius: BorderRadius.circular(25),
-                          border: Border.all(color: const Color(0xff2a383c)),
+                          border: Border.all(color: _appOutline),
                           boxShadow: const [
                             BoxShadow(
                               color: Color(0x33000000),
@@ -585,8 +791,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                     recoveryStep
                                         ? 'STEP 2 OF 2'
                                         : 'STEP 1 OF 2',
-                                    style: const TextStyle(
-                                      color: Color(0xff20dfbd),
+                                    style: TextStyle(
+                                      color: _appPrimary,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: 1.2,
@@ -602,7 +808,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                         backgroundColor: const Color(
                                           0xff293438,
                                         ),
-                                        color: const Color(0xff20dfbd),
+                                        color: _appPrimary,
                                       ),
                                     ),
                                   ),
@@ -626,10 +832,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ? 'Your answers stay private.'
                                         : 'It only takes a minute to get started.')
                                   : 'Sign in to continue sharing.',
-                              style: const TextStyle(
-                                color: Color(0xff91a2a5),
-                                fontSize: 12,
-                              ),
+                              style: TextStyle(color: _appMuted, fontSize: 12),
                             ),
                             const SizedBox(height: 18),
                             if (accountCreated) ...[
@@ -637,17 +840,15 @@ class _AuthScreenState extends State<AuthScreen> {
                                 padding: const EdgeInsets.all(13),
                                 margin: const EdgeInsets.only(bottom: 14),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xff153a36),
+                                  color: _appPrimaryContainer,
                                   borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: const Color(0xff22695d),
-                                  ),
+                                  border: Border.all(color: _appOutline),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   children: [
                                     Icon(
                                       Icons.check_circle_rounded,
-                                      color: Color(0xff20dfbd),
+                                      color: _appPrimary,
                                     ),
                                     SizedBox(width: 9),
                                     Expanded(
@@ -681,13 +882,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                 label: 'City',
                                 icon: Icons.location_city_outlined,
                               ),
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(bottom: 8),
                                 child: Text(
                                   'I want to',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xffaebdc0),
+                                    color: _appMuted,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -767,13 +968,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                 padding: const EdgeInsets.all(12),
                                 margin: const EdgeInsets.only(bottom: 12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xff3d2025),
+                                  color: _appError,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   error!,
-                                  style: const TextStyle(
-                                    color: Color(0xffffa1aa),
+                                  style: TextStyle(
+                                    color: _appError,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -838,21 +1039,18 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.handshake_outlined,
                             size: 16,
-                            color: Color(0xff20dfbd),
+                            color: _appPrimary,
                           ),
                           SizedBox(width: 7),
                           Text(
                             'Give useful things another life.',
-                            style: TextStyle(
-                              color: Color(0xff8fa1a4),
-                              fontSize: 12,
-                            ),
+                            style: TextStyle(color: _appMuted, fontSize: 12),
                           ),
                         ],
                       ),
@@ -876,21 +1074,13 @@ class _AuthScreenState extends State<AuthScreen> {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xff123a34) : const Color(0xff1a2327),
+          color: selected ? _appPrimaryContainer : _appSurface,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(
-            color: selected ? const Color(0xff20dfbd) : const Color(0xff2b393d),
-          ),
+          border: Border.all(color: selected ? _appPrimary : _appOutline),
         ),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: selected
-                  ? const Color(0xff20dfbd)
-                  : const Color(0xff9eafb2),
-            ),
+            Icon(icon, size: 18, color: selected ? _appPrimary : _appMuted),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -898,16 +1088,12 @@ class _AuthScreenState extends State<AuthScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : const Color(0xffb6c3c5),
+                  color: selected ? _appOnPrimary : _appMuted,
                 ),
               ),
             ),
             if (selected)
-              const Icon(
-                Icons.check_circle_rounded,
-                size: 16,
-                color: Color(0xff20dfbd),
-              ),
+              Icon(Icons.check_circle_rounded, size: 16, color: _appPrimary),
           ],
         ),
       ),
@@ -1088,6 +1274,8 @@ class AppCallSignaling {
   }
 }
 
+enum _HomeMenuAction { appearance, changePassword, recovery, signOut }
+
 class Home extends StatefulWidget {
   const Home({super.key, required this.user, required this.onSignOut});
   final Map<String, dynamic> user;
@@ -1117,19 +1305,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
     unawaited(AppCallSignaling.instance.start());
     WidgetsBinding.instance.addObserver(this);
-    if (!PushNotifications.firebaseReady) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          snack(
-            context,
-            'Phone alerts need Firebase setup. See FIREBASE_PUSH_SETUP.md.',
-          );
-        }
-      });
-    }
     _refreshNotifications(notifyNew: false);
     notificationTimer = Timer.periodic(
-      const Duration(seconds: 20),
+      const Duration(seconds: 10),
       (_) => _refreshNotifications(),
     );
   }
@@ -1173,7 +1351,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _refreshNotifications();
+      _refreshNotifications(notifyNew: !PushNotifications.firebaseReady);
       unawaited(AppCallSignaling.instance.start());
     }
   }
@@ -1207,10 +1385,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             (row) => (row['id'] as num?)?.toInt() == latest,
           );
           if (incoming.isNotEmpty) {
-            snack(
-              context,
-              incoming.first['title']?.toString() ??
-                  'You have a new notification.',
+            final row = incoming.first;
+            unawaited(
+              PushNotifications.showLocal(
+                key: row['id'].toString(),
+                title: row['title']?.toString() ?? 'ShareKind',
+                body: row['body']?.toString() ?? 'You have a new update.',
+              ),
             );
           }
         }
@@ -1227,6 +1408,40 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  void _selectMenuAction(_HomeMenuAction action) {
+    switch (action) {
+      case _HomeMenuAction.appearance:
+        unawaited(
+          Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const ThemeOptionsPage()),
+          ),
+        );
+        break;
+      case _HomeMenuAction.changePassword:
+        unawaited(
+          Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const ChangePasswordPage()),
+          ),
+        );
+        break;
+      case _HomeMenuAction.recovery:
+        unawaited(
+          Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const SecurityQuestionsSetupPage(),
+            ),
+          ),
+        );
+        break;
+      case _HomeMenuAction.signOut:
+        unawaited(widget.onSignOut());
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final role = widget.user['role'];
@@ -1234,7 +1449,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final labels = admin
         ? ['Overview', 'Accounts', 'Listings', 'Reports']
         : donor
-        ? ['Donations', 'Incoming requests', 'Messages', 'Profile']
+        ? ['Donations', 'Requests', 'Messages', 'Profile']
         : ['Explore', 'My requests', 'Messages', 'Profile'];
     final pages = admin
         ? [
@@ -1289,14 +1504,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0xff123a34),
+                color: _appSurface,
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0xff1a655b)),
+                border: Border.all(color: _appOutline),
               ),
-              child: const Icon(
-                Icons.volunteer_activism,
-                size: 20,
-                color: Color(0xff20dfbd),
+              child: Image.asset(
+                'assets/images/sharekind_mark.png',
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 10),
@@ -1378,9 +1592,57 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
             icon: const Icon(Icons.smart_toy_rounded),
           ),
-          IconButton(
-            onPressed: widget.onSignOut,
-            icon: const Icon(Icons.logout),
+          PopupMenuButton<_HomeMenuAction>(
+            tooltip: 'More options',
+            icon: const Icon(Icons.menu_rounded),
+            onSelected: _selectMenuAction,
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: _HomeMenuAction.appearance,
+                child: ListTile(
+                  leading: Icon(Icons.palette_outlined),
+                  title: Text('App appearance'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              const PopupMenuItem(
+                value: _HomeMenuAction.changePassword,
+                child: ListTile(
+                  leading: Icon(Icons.lock_reset_outlined),
+                  title: Text('Change password'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              const PopupMenuItem(
+                value: _HomeMenuAction.recovery,
+                child: ListTile(
+                  leading: Icon(Icons.help_outline_rounded),
+                  title: Text('Recovery questions'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: _HomeMenuAction.signOut,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.logout_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(
+                    'Log out',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1388,16 +1650,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         duration: const Duration(milliseconds: 260),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(.025, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
+        transitionBuilder: (child, animation) =>
+            FadeTransition(opacity: animation, child: child),
         child: KeyedSubtree(key: ValueKey(index), child: pages[index]),
       ),
       bottomNavigationBar: NavigationBar(
@@ -1583,17 +1837,11 @@ class _DonationListState extends State<DonationList> {
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: category == value
-            ? const Color(0xff071512)
-            : const Color(0xffadbdc0),
+        color: category == value ? _appOnPrimary : _appMuted,
       ),
-      backgroundColor: const Color(0xff151d21),
-      selectedColor: const Color(0xff20dfbd),
-      side: BorderSide(
-        color: category == value
-            ? const Color(0xff20dfbd)
-            : const Color(0xff253237),
-      ),
+      backgroundColor: _appSurface,
+      selectedColor: _appPrimary,
+      side: BorderSide(color: category == value ? _appPrimary : _appOutline),
       shape: const StadiumBorder(),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1608,26 +1856,18 @@ class _DonationListState extends State<DonationList> {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xff20dfbd) : Colors.transparent,
+          color: selected ? _appPrimary : Colors.transparent,
           borderRadius: BorderRadius.circular(11),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected
-                  ? const Color(0xff071512)
-                  : const Color(0xffadbdc0),
-            ),
+            Icon(icon, size: 16, color: selected ? _appOnPrimary : _appMuted),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: selected
-                    ? const Color(0xff071512)
-                    : const Color(0xffadbdc0),
+                color: selected ? _appOnPrimary : _appMuted,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -1659,7 +1899,7 @@ class _DonationListState extends State<DonationList> {
                 nearbyLatitude == null
                     ? 'Explore useful things shared by your community.'
                     : 'Showing items within ${nearbyRadius.toStringAsFixed(0)} km of your selected area.',
-                style: const TextStyle(color: Color(0xff9eafb2)),
+                style: TextStyle(color: _appMuted),
               ),
             ],
           ),
@@ -1701,9 +1941,9 @@ class _DonationListState extends State<DonationList> {
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: const Color(0xff151d21),
+                        color: _appSurface,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xff253237)),
+                        border: Border.all(color: _appOutline),
                       ),
                       child: Row(
                         children: [
@@ -1781,9 +2021,9 @@ class _DonationListState extends State<DonationList> {
                       constraints: const BoxConstraints(maxWidth: 380),
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: const Color(0xff141c20),
+                        color: _appSurface,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xff2a383c)),
+                        border: Border.all(color: _appOutline),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -1791,14 +2031,14 @@ class _DonationListState extends State<DonationList> {
                           Container(
                             width: 68,
                             height: 68,
-                            decoration: const BoxDecoration(
-                              color: Color(0xff123a34),
+                            decoration: BoxDecoration(
+                              color: _appPrimaryContainer,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.volunteer_activism_rounded,
                               size: 32,
-                              color: Color(0xff20dfbd),
+                              color: _appPrimary,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -1808,10 +2048,10 @@ class _DonationListState extends State<DonationList> {
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 7),
-                          const Text(
+                          Text(
                             'Give a useful item a new home by creating your first listing.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xff9eafb2)),
+                            style: TextStyle(color: _appMuted),
                           ),
                           const SizedBox(height: 18),
                           SizedBox(
@@ -1842,11 +2082,7 @@ class _DonationListState extends State<DonationList> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.map_outlined,
-                        size: 36,
-                        color: Color(0xff20dfbd),
-                      ),
+                      Icon(Icons.map_outlined, size: 36, color: _appPrimary),
                       const SizedBox(height: 10),
                       const Text('Map view needs its map key.'),
                       const SizedBox(height: 8),
@@ -1872,10 +2108,10 @@ class _DonationListState extends State<DonationList> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.location_off_outlined,
                         size: 36,
-                        color: Color(0xff20dfbd),
+                        color: _appPrimary,
                       ),
                       const SizedBox(height: 10),
                       const Text('No listings with a pickup pin yet.'),
@@ -1916,9 +2152,9 @@ class _DonationListState extends State<DonationList> {
                                       ?.copyWith(fontWeight: FontWeight.w800),
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
+                                Text(
                                   'Manage what you’ve shared.',
-                                  style: TextStyle(color: Color(0xff9eafb2)),
+                                  style: TextStyle(color: _appMuted),
                                 ),
                               ],
                             ),
@@ -1959,15 +2195,15 @@ class _StatusPill extends StatelessWidget {
     final available = status == 'AVAILABLE';
     final reserved = status == 'RESERVED';
     final background = available
-        ? const Color(0xff123a34)
+        ? _appPrimaryContainer
         : reserved
-        ? const Color(0xff48351f)
-        : const Color(0xff303936);
+        ? _appWarning.withValues(alpha: .16)
+        : _appSurface;
     final foreground = available
-        ? const Color(0xff20dfbd)
+        ? _appPrimary
         : reserved
-        ? const Color(0xfff0c47d)
-        : const Color(0xffc0cbc4);
+        ? _appWarning
+        : _appMuted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -1988,11 +2224,11 @@ class _StatusPill extends StatelessWidget {
 
 Widget _requestStatusBadge(String status) {
   final color = switch (status) {
-    'ACCEPTED' => const Color(0xff20dfbd),
-    'COMPLETED' => const Color(0xff7bd89c),
-    'PENDING' => const Color(0xffffc66d),
-    'REJECTED' || 'CANCELLED' => const Color(0xffff8794),
-    _ => const Color(0xffaebdc0),
+    'ACCEPTED' => _appPrimary,
+    'COMPLETED' => _appSuccess,
+    'PENDING' => _appWarning,
+    'REJECTED' || 'CANCELLED' => _appError,
+    _ => _appMuted,
   };
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
@@ -2025,15 +2261,9 @@ class DonationCard extends StatefulWidget {
 }
 
 class _DonationCardState extends State<DonationCard> {
-  bool favorite = false, savingFavorite = false;
   int photoIndex = 0;
   final PageController photoController = PageController();
   Map<String, dynamic> get item => widget.item;
-  @override
-  void initState() {
-    super.initState();
-    favorite = item['favorite'] == true;
-  }
 
   @override
   void dispose() {
@@ -2067,30 +2297,6 @@ class _DonationCardState extends State<DonationCard> {
             ListingPhotoViewer(photos: photos, initialIndex: photoIndex),
       ),
     );
-  }
-
-  Future<void> toggleFavorite() async {
-    if (savingFavorite) return;
-    setState(() => savingFavorite = true);
-    try {
-      final path = '/favorites/${item['id']}';
-      if (favorite) {
-        await Api.instance.dio.delete(path);
-      } else {
-        await Api.instance.dio.post(path);
-      }
-      if (mounted) setState(() => favorite = !favorite);
-    } on DioException catch (e) {
-      if (mounted) {
-        snack(
-          context,
-          e.response?.data?['message']?.toString() ??
-              'Could not update saved items.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => savingFavorite = false);
-    }
   }
 
   @override
@@ -2153,7 +2359,7 @@ class _DonationCardState extends State<DonationCard> {
                   ),
                   if (photos.length > 1)
                     Positioned(
-                      right: 62,
+                      right: 14,
                       top: 17,
                       child: _imageCountPill(photoIndex + 1, photos.length),
                     ),
@@ -2171,7 +2377,7 @@ class _DonationCardState extends State<DonationCard> {
                       ),
                     ),
                     Positioned(
-                      right: Api.instance.role == 'RECIPIENT' ? 58 : 8,
+                      right: 8,
                       top: 0,
                       bottom: 0,
                       child: _photoArrow(
@@ -2183,27 +2389,6 @@ class _DonationCardState extends State<DonationCard> {
                       ),
                     ),
                   ],
-                  if (Api.instance.role == 'RECIPIENT')
-                    Positioned(
-                      right: 10,
-                      top: 8,
-                      child: Material(
-                        color: const Color(0xcc101719),
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          tooltip: favorite ? 'Remove saved item' : 'Save item',
-                          onPressed: savingFavorite ? null : toggleFavorite,
-                          icon: Icon(
-                            favorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: favorite
-                                ? const Color(0xffff7c91)
-                                : Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
                   if (photos.length > 1)
                     Positioned(
                       left: 0,
@@ -2219,7 +2404,7 @@ class _DonationCardState extends State<DonationCard> {
                             margin: const EdgeInsets.symmetric(horizontal: 2),
                             decoration: BoxDecoration(
                               color: i == photoIndex
-                                  ? const Color(0xff20dfbd)
+                                  ? _appPrimary
                                   : Colors.white70,
                               borderRadius: BorderRadius.circular(9),
                             ),
@@ -2290,10 +2475,8 @@ class _DonationCardState extends State<DonationCard> {
                     item['description'] ?? '',
                     maxLines: widget.showDetails ? null : 3,
                     overflow: widget.showDetails ? null : TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xffaebdc0),
-                      height: 1.35,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: _appMuted, height: 1.35),
                   ),
                   const SizedBox(height: 12),
                   InkWell(
@@ -2303,7 +2486,7 @@ class _DonationCardState extends State<DonationCard> {
                       children: [
                         CircleAvatar(
                           radius: 16,
-                          backgroundColor: const Color(0xff173b36),
+                          backgroundColor: _appPrimaryContainer,
                           child: Text(
                             (item['donorName']?.toString().isNotEmpty ?? false)
                                 ? item['donorName']
@@ -2311,8 +2494,8 @@ class _DonationCardState extends State<DonationCard> {
                                       .substring(0, 1)
                                       .toUpperCase()
                                 : 'S',
-                            style: const TextStyle(
-                              color: Color(0xff20dfbd),
+                            style: TextStyle(
+                              color: _appPrimary,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -2335,8 +2518,8 @@ class _DonationCardState extends State<DonationCard> {
                                     'Location not set',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xff91a2a5),
+                                style: TextStyle(
+                                  color: _appMuted,
                                   fontSize: 12,
                                 ),
                               ),
@@ -2351,9 +2534,9 @@ class _DonationCardState extends State<DonationCard> {
                               context: context,
                               builder: (_) => DonationMap(item: item),
                             ),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.location_on_outlined,
-                              color: Color(0xff20dfbd),
+                              color: _appPrimary,
                             ),
                           ),
                       ],
@@ -2369,12 +2552,12 @@ class _DonationCardState extends State<DonationCard> {
                     ),
                   ],
                   if (!widget.isOwner && status == 'RESERVED')
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 10),
                       child: Text(
                         'Pickup is being arranged',
                         style: TextStyle(
-                          color: Color(0xffffc66d),
+                          color: _appWarning,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -2446,25 +2629,21 @@ class _DonationCardState extends State<DonationCard> {
   );
 
   Widget _photoPlaceholder() => Container(
-    color: const Color(0xff1a292d),
+    color: _appSurface,
     alignment: Alignment.center,
-    child: const Icon(
-      Icons.volunteer_activism_rounded,
-      size: 42,
-      color: Color(0xff20dfbd),
-    ),
+    child: Icon(Icons.volunteer_activism_rounded, size: 42, color: _appPrimary),
   );
 
   Widget _detailPill(IconData icon, String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     decoration: BoxDecoration(
-      color: const Color(0xff202b2f),
+      color: _appSurface,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: const Color(0xff20dfbd)),
+        Icon(icon, size: 14, color: _appPrimary),
         const SizedBox(width: 5),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
@@ -2472,10 +2651,10 @@ class _DonationCardState extends State<DonationCard> {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xffd3dfdf),
+              color: _appText,
             ),
           ),
         ),
@@ -3257,11 +3436,7 @@ class _ChatPageState extends State<ChatPage> {
           .toList();
       final knownIds = messages.map((message) => message['id']).toSet();
       final added = fetched.any((message) => !knownIds.contains(message['id']));
-      final merged = <Object?, Map<String, dynamic>>{
-        for (final message in messages) message['id']: message,
-        for (final message in fetched) message['id']: message,
-      }.values.toList();
-      merged.sort((a, b) {
+      fetched.sort((a, b) {
         final aTime =
             DateTime.tryParse(a['createdAt']?.toString() ?? '') ??
             DateTime.fromMillisecondsSinceEpoch(0);
@@ -3273,7 +3448,7 @@ class _ChatPageState extends State<ChatPage> {
       setState(() {
         messages
           ..clear()
-          ..addAll(merged);
+          ..addAll(fetched);
         error = null;
       });
       if (added) _scrollToLatest();
@@ -3309,6 +3484,136 @@ class _ChatPageState extends State<ChatPage> {
       });
     });
     if (wasNew) _scrollToLatest();
+  }
+
+  Future<void> _showMessageActions(Map<String, dynamic> message) async {
+    final mine = (message['senderId'] as num?)?.toInt() == Api.instance.userId;
+    final isText = message['kind']?.toString() == 'TEXT';
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isText)
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: const Text('Copy message'),
+                onTap: () => Navigator.pop(sheetContext, 'copy'),
+              ),
+            if (mine && isText)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit message'),
+                onTap: () => Navigator.pop(sheetContext, 'edit'),
+              ),
+            if (mine)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: const Text('Delete message'),
+                textColor: Theme.of(sheetContext).colorScheme.error,
+                iconColor: Theme.of(sheetContext).colorScheme.error,
+                onTap: () => Navigator.pop(sheetContext, 'delete'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+
+    if (action == 'copy') {
+      await Clipboard.setData(
+        ClipboardData(text: message['body']?.toString() ?? ''),
+      );
+      if (mounted) snack(context, 'Message copied.');
+      return;
+    }
+
+    if (action == 'edit') {
+      final controller = TextEditingController(
+        text: message['body']?.toString() ?? '',
+      );
+      final editedText = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Edit message'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 5,
+            maxLength: 4000,
+            decoration: const InputDecoration(labelText: 'Message'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+      final updatedText = editedText?.trim();
+      controller.dispose();
+      if (!mounted || updatedText == null || updatedText.isEmpty) return;
+      if (updatedText == message['body']?.toString()) return;
+      try {
+        final response = await Api.instance.dio.put(
+          '/conversations/$conversationId/messages/${message['id']}',
+          data: {'body': updatedText},
+        );
+        _upsertMessage(Map<String, dynamic>.from(response.data));
+      } on DioException catch (e) {
+        if (!mounted) return;
+        snack(
+          context,
+          e.response?.data?['message']?.toString() ??
+              'Could not edit this message.',
+        );
+      }
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: const Text('This message will be removed for both people.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await Api.instance.dio.delete(
+        '/conversations/$conversationId/messages/${message['id']}',
+      );
+      if (!mounted) return;
+      setState(
+        () => messages.removeWhere((item) => item['id'] == message['id']),
+      );
+      snack(context, 'Message deleted.');
+    } on DioException catch (e) {
+      if (!mounted) return;
+      snack(
+        context,
+        e.response?.data?['message']?.toString() ??
+            'Could not delete this message.',
+      );
+    }
   }
 
   void _scrollToLatest() {
@@ -3356,7 +3661,14 @@ class _ChatPageState extends State<ChatPage> {
                 .trim();
             try {
               final item = Map<String, dynamic>.from(jsonDecode(body));
-              if (item['event'] != 'call' && mounted) {
+              if (item['event'] == 'message-deleted' && mounted) {
+                final deletedId = item['messageId'];
+                setState(
+                  () => messages.removeWhere(
+                    (message) => message['id'] == deletedId,
+                  ),
+                );
+              } else if (item['event'] != 'call' && mounted) {
                 _upsertMessage(item);
               }
             } catch (_) {}
@@ -3768,49 +4080,22 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> shareMyLocation() async {
-    if (blockedByMe || blockedYou) return;
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (mounted)
-          snack(context, 'Turn on location services to share your location.');
-        return;
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied)
-        permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        if (mounted)
-          snack(context, 'Allow location access to share your location.');
-        return;
-      }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
-      final response = await Api.instance.dio.post(
-        '/conversations/$conversationId/location',
-        data: {'latitude': position.latitude, 'longitude': position.longitude},
-      );
-      final message = Map<String, dynamic>.from(response.data);
-      _upsertMessage(message);
-    } on DioException catch (e) {
-      if (mounted)
-        snack(
-          context,
-          e.response?.data?['message']?.toString() ??
-              'Could not share location.',
-        );
-    }
-  }
-
   void viewLocation(double latitude, double longitude, String title) {
     showDialog<void>(
       context: context,
       builder: (c) => DonationMap(
         item: {'latitude': latitude, 'longitude': longitude, 'title': title},
+      ),
+    );
+  }
+
+  Future<void> _openOtherProfile() async {
+    final userId = (widget.conversation['otherUserId'] as num?)?.toInt();
+    if (userId == null) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PublicProfilePage(userId: userId),
       ),
     );
   }
@@ -3846,28 +4131,25 @@ class _ChatPageState extends State<ChatPage> {
           style: IconButton.styleFrom(
             fixedSize: const Size(64, 64),
             backgroundColor: selected
-                ? Colors.white
-                : Colors.white.withValues(alpha: .13),
-            foregroundColor: selected ? const Color(0xff14221e) : Colors.white,
+                ? _appPrimary
+                : _appPrimary.withValues(alpha: .2),
+            foregroundColor: selected ? _appOnPrimary : _appText,
           ),
           icon: Icon(icon),
         ),
         const SizedBox(height: 8),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
-        ),
+        Text(label, style: TextStyle(color: _appMuted, fontSize: 12)),
       ],
     );
 
     return Material(
-      color: const Color(0xff101a18),
+      color: _appSurface,
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xff203b34), Color(0xff101a18), Color(0xff090e0d)],
+            colors: [_appPrimaryContainer, _appSurface, _appBackground],
           ),
         ),
         child: SafeArea(
@@ -3889,16 +4171,16 @@ class _ChatPageState extends State<ChatPage> {
                   height: 132,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xff20dfbd).withValues(alpha: .16),
+                    color: _appPrimary.withValues(alpha: .16),
                     border: Border.all(color: Colors.white24, width: 2),
                   ),
                   child: Center(
                     child: Text(
                       name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 56,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xffa4e5c8),
+                        color: _appPrimary,
                       ),
                     ),
                   ),
@@ -3946,21 +4228,21 @@ class _ChatPageState extends State<ChatPage> {
                       _callActionButton(
                         icon: Icons.call_end,
                         label: 'Decline',
-                        color: const Color(0xffd94a50),
+                        color: _appError,
                         onTap: declineIncomingCall,
                       ),
                       const SizedBox(width: 52),
                       _callActionButton(
                         icon: Icons.call,
                         label: 'Accept',
-                        color: const Color(0xff32a36c),
+                        color: _appSuccess,
                         onTap: acceptIncomingCall,
                       ),
                     ] else
                       _callActionButton(
                         icon: Icons.call_end,
                         label: callActive ? 'End call' : 'Cancel',
-                        color: const Color(0xffd94a50),
+                        color: _appError,
                         onTap: endCall,
                       ),
                   ],
@@ -4015,17 +4297,6 @@ class _ChatPageState extends State<ChatPage> {
             .toString(),
       );
     }
-    if (kind == 'LOCATION' &&
-        message['latitude'] is num &&
-        message['longitude'] is num) {
-      final lat = (message['latitude'] as num).toDouble();
-      final lon = (message['longitude'] as num).toDouble();
-      return OutlinedButton.icon(
-        onPressed: () => viewLocation(lat, lon, 'Shared location'),
-        icon: const Icon(Icons.location_on_outlined),
-        label: const Text('View shared location'),
-      );
-    }
     return Text(message['body']?.toString() ?? '');
   }
 
@@ -4049,20 +4320,25 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: callLabel == null
         ? AppBar(
-            title: Row(
-              children: [
-                _conversationAvatar(
-                  widget.conversation['otherUserProfileImageUrl']?.toString(),
-                  widget.conversation['otherUserName']?.toString(),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    widget.conversation['otherUserName']?.toString() ?? 'Chat',
-                    overflow: TextOverflow.ellipsis,
+            title: InkWell(
+              onTap: _openOtherProfile,
+              borderRadius: BorderRadius.circular(20),
+              child: Row(
+                children: [
+                  _conversationAvatar(
+                    widget.conversation['otherUserProfileImageUrl']?.toString(),
+                    widget.conversation['otherUserName']?.toString(),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.conversation['otherUserName']?.toString() ??
+                          'Chat',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
             actions: [
               IconButton(
@@ -4075,17 +4351,28 @@ class _ChatPageState extends State<ChatPage> {
                 onSelected: (value) async {
                   final otherId = (widget.conversation['otherUserId'] as num?)
                       ?.toInt();
-                  if (value == 'report' && otherId != null)
+                  if (value == 'profile') {
+                    await _openOtherProfile();
+                  } else if (value == 'report' && otherId != null) {
                     await _reportPerson(
                       context,
                       otherId,
                       widget.conversation['otherUserName']?.toString() ??
                           'this person',
+                      conversationId: conversationId,
                     );
+                  }
                   if (value == 'block' || value == 'unblock')
                     await toggleBlock();
                 },
                 itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'profile',
+                    child: ListTile(
+                      leading: Icon(Icons.person_outline_rounded),
+                      title: Text('View profile'),
+                    ),
+                  ),
                   const PopupMenuItem(
                     value: 'report',
                     child: ListTile(
@@ -4186,9 +4473,8 @@ class _ChatPageState extends State<ChatPage> {
                 children: messages.map((m) {
                   final mine =
                       (m['senderId'] as num?)?.toInt() == Api.instance.userId;
-                  final bubbleColor = mine
-                      ? const Color(0xff138f7a)
-                      : const Color(0xff26332f);
+                  final bubbleColor = mine ? _appPrimary : _appSurface;
+                  final bubbleBorder = mine ? _appPrimary : _appOutline;
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Align(
@@ -4199,67 +4485,97 @@ class _ChatPageState extends State<ChatPage> {
                         constraints: BoxConstraints(
                           maxWidth: MediaQuery.sizeOf(context).width * .80,
                         ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: bubbleColor,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(18),
-                              topRight: const Radius.circular(18),
-                              bottomLeft: Radius.circular(mine ? 18 : 5),
-                              bottomRight: Radius.circular(mine ? 5 : 18),
+                        child: GestureDetector(
+                          onLongPress: () {
+                            if (mine || m['kind']?.toString() == 'TEXT') {
+                              unawaited(_showMessageActions(m));
+                            }
+                          },
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: bubbleColor,
+                              border: Border.all(color: bubbleBorder),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: .14),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                              borderRadius: BorderRadius.only(
+                                topLeft: const Radius.circular(18),
+                                topRight: const Radius.circular(18),
+                                bottomLeft: Radius.circular(mine ? 18 : 5),
+                                bottomRight: Radius.circular(mine ? 5 : 18),
+                              ),
                             ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(13, 9, 10, 6),
-                            child: DefaultTextStyle.merge(
-                              style: const TextStyle(color: Colors.white),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (!mine)
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 3),
-                                      child: Text(
-                                        m['senderName']?.toString() ??
-                                            'Participant',
-                                        style: const TextStyle(
-                                          color: Color(0xffa4e5c8),
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(13, 9, 10, 6),
+                              child: DefaultTextStyle.merge(
+                                style: TextStyle(
+                                  color: mine ? _appOnPrimary : _appText,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!mine)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 3,
+                                        ),
+                                        child: Text(
+                                          m['senderName']?.toString() ??
+                                              'Participant',
+                                          style: TextStyle(
+                                            color: _appPrimary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  messageContent(m),
-                                  const SizedBox(height: 3),
-                                  Align(
-                                    alignment: Alignment.bottomRight,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          _messageTime(m),
-                                          style: const TextStyle(
-                                            color: Colors.white60,
-                                            fontSize: 10,
+                                    messageContent(m),
+                                    const SizedBox(height: 3),
+                                    Align(
+                                      alignment: Alignment.bottomRight,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (m['edited'] == true) ...[
+                                            Text(
+                                              'edited',
+                                              style: TextStyle(
+                                                color: _appMuted,
+                                                fontSize: 10,
+                                                fontStyle: FontStyle.italic,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                          ],
+                                          Text(
+                                            _messageTime(m),
+                                            style: TextStyle(
+                                              color: _appMuted,
+                                              fontSize: 10,
+                                            ),
                                           ),
-                                        ),
-                                        if (mine) ...[
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            m['readAt'] == null
-                                                ? Icons.check
-                                                : Icons.done_all,
-                                            size: 14,
-                                            color: m['readAt'] == null
-                                                ? Colors.white60
-                                                : const Color(0xff7ed5ff),
-                                          ),
+                                          if (mine) ...[
+                                            const SizedBox(width: 4),
+                                            Icon(
+                                              m['readAt'] == null
+                                                  ? Icons.check
+                                                  : Icons.done_all,
+                                              size: 14,
+                                              color: m['readAt'] == null
+                                                  ? _appText
+                                                  : _appPrimary,
+                                            ),
+                                          ],
                                         ],
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -4281,9 +4597,9 @@ class _ChatPageState extends State<ChatPage> {
                         padding: const EdgeInsets.only(bottom: 7),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.fiber_manual_record,
-                              color: Colors.red,
+                              color: _appError,
                               size: 14,
                             ),
                             const SizedBox(width: 8),
@@ -4330,13 +4646,6 @@ class _ChatPageState extends State<ChatPage> {
                                 ? null
                                 : toggleVoiceRecording,
                             icon: const Icon(Icons.mic_none_rounded),
-                          ),
-                          IconButton(
-                            tooltip: 'Share current location',
-                            onPressed: blockedByMe || blockedYou
-                                ? null
-                                : shareMyLocation,
-                            icon: const Icon(Icons.add_location_alt_outlined),
                           ),
                           Expanded(
                             child: TextField(
@@ -4919,9 +5228,9 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                       point: selected,
                       width: 44,
                       height: 48,
-                      child: const Icon(
+                      child: Icon(
                         Icons.location_pin,
-                        color: Color(0xff138f7a),
+                        color: _appPrimary,
                         size: 44,
                       ),
                     ),
@@ -5300,7 +5609,7 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                     routeOptions[i]['points']
                                         as List<ll.LatLng>,
                                 strokeWidth: 5,
-                                color: const Color(0xaa5368ed),
+                                color: _appPrimary.withValues(alpha: .65),
                                 borderStrokeWidth: 1,
                                 borderColor: Colors.white,
                               ),
@@ -5308,7 +5617,7 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                             fmap.Polyline(
                               points: routePoints,
                               strokeWidth: 7,
-                              color: const Color(0xff244bff),
+                              color: _appPrimary,
                               borderStrokeWidth: 2,
                               borderColor: Colors.white,
                             ),
@@ -5326,13 +5635,13 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                 color: Colors.white,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: const Color(0xff3979ff),
+                                  color: _appPrimary,
                                   width: 3,
                                 ),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.navigation_rounded,
-                                color: Color(0xff3979ff),
+                                color: _appPrimary,
                                 size: 23,
                               ),
                             ),
@@ -5341,9 +5650,9 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                           point: destination,
                           width: 44,
                           height: 48,
-                          child: const Icon(
+                          child: Icon(
                             Icons.location_pin,
-                            color: Color(0xffed5c61),
+                            color: _appError,
                             size: 44,
                           ),
                         ),
@@ -5404,9 +5713,9 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.location_on_rounded,
-                                      color: Color(0xffed5c61),
+                                      color: _appError,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -5464,7 +5773,7 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                           padding: const EdgeInsets.all(12),
                                           decoration: BoxDecoration(
                                             color: selected
-                                                ? const Color(0xff244bff)
+                                                ? _appPrimary
                                                 : Theme.of(context)
                                                       .colorScheme
                                                       .surfaceContainerHighest,
@@ -5473,7 +5782,7 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                             ),
                                             border: Border.all(
                                               color: selected
-                                                  ? const Color(0xff244bff)
+                                                  ? _appPrimary
                                                   : Colors.transparent,
                                             ),
                                           ),
@@ -5493,7 +5802,7 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                                               .directions_walk_rounded,
                                                     size: 19,
                                                     color: selected
-                                                        ? Colors.white
+                                                        ? _appOnPrimary
                                                         : null,
                                                   ),
                                                   const SizedBox(width: 6),
@@ -5505,7 +5814,7 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                                       fontWeight:
                                                           FontWeight.w800,
                                                       color: selected
-                                                          ? Colors.white
+                                                          ? _appOnPrimary
                                                           : null,
                                                       fontSize: 16,
                                                     ),
@@ -5519,7 +5828,10 @@ class _DonationRoutePageState extends State<DonationRoutePage> {
                                                     : '${km.toStringAsFixed(1)} km',
                                                 style: TextStyle(
                                                   color: selected
-                                                      ? Colors.white70
+                                                      ? _appOnPrimary
+                                                            .withValues(
+                                                              alpha: .72,
+                                                            )
                                                       : Theme.of(context)
                                                             .colorScheme
                                                             .onSurfaceVariant,
@@ -5589,15 +5901,15 @@ class DonationBrowseMap extends StatelessWidget {
                     message:
                         '${item['title'] ?? 'Resource'} · ${item['city'] ?? ''}',
                     child: Material(
-                      color: const Color(0xff20dfbd),
+                      color: _appPrimary,
                       elevation: 5,
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () => _showItem(context, item),
-                        child: const Icon(
+                        child: Icon(
                           Icons.volunteer_activism_rounded,
-                          color: Color(0xff071512),
+                          color: _appOnPrimary,
                           size: 23,
                         ),
                       ),
@@ -5617,16 +5929,12 @@ class DonationBrowseMap extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xee11191d),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xff344548)),
+              border: Border.all(color: _appOutline),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.place_rounded,
-                  size: 16,
-                  color: Color(0xff20dfbd),
-                ),
+                Icon(Icons.place_rounded, size: 16, color: _appPrimary),
                 const SizedBox(width: 6),
                 Text(
                   '${items.length} nearby ${items.length == 1 ? 'item' : 'items'}',
@@ -5659,7 +5967,7 @@ class DonationBrowseMap extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: const Color(0xff0c1114),
+      backgroundColor: _appBackground,
       builder: (context) => SafeArea(
         child: FractionallySizedBox(
           heightFactor: .82,
@@ -5699,9 +6007,9 @@ class DonationMap extends StatelessWidget {
                         point: point,
                         width: 44,
                         height: 48,
-                        child: const Icon(
+                        child: Icon(
                           Icons.location_pin,
-                          color: Color(0xff138f7a),
+                          color: _appPrimary,
                           size: 44,
                         ),
                       ),
@@ -5737,7 +6045,7 @@ class _RequestJourney extends StatelessWidget {
         : status == 'ACCEPTED'
         ? 2
         : 3;
-    const labels = ['Requested', 'Accepted', 'Received'];
+    final labels = ['Requested', 'Accepted', 'Received'];
     return Row(
       children: List.generate(labels.length, (index) {
         final reached = index < completedSteps;
@@ -5751,20 +6059,16 @@ class _RequestJourney extends StatelessWidget {
                     height: 18,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: reached
-                          ? const Color(0xff20dfbd)
-                          : const Color(0xff273438),
+                      color: reached ? _appPrimary : _appSurface,
                       border: Border.all(
-                        color: reached
-                            ? const Color(0xff20dfbd)
-                            : const Color(0xff3a484b),
+                        color: reached ? _appPrimary : _appOutline,
                       ),
                     ),
                     child: reached
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_rounded,
                             size: 12,
-                            color: Color(0xff071512),
+                            color: _appOnPrimary,
                           )
                         : null,
                   ),
@@ -5774,9 +6078,7 @@ class _RequestJourney extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
-                      color: reached
-                          ? const Color(0xffdce8e5)
-                          : const Color(0xff7c8e91),
+                      color: reached ? _appText : _appMuted,
                     ),
                   ),
                 ],
@@ -5791,8 +6093,8 @@ class _RequestJourney extends StatelessWidget {
                       bottom: 17,
                     ),
                     color: completedSteps > index + 1
-                        ? const Color(0xff20dfbd)
-                        : const Color(0xff2d393d),
+                        ? _appPrimary
+                        : _appOutline,
                   ),
                 ),
             ],
@@ -5819,9 +6121,9 @@ class _RequestStatCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(11, 11, 8, 10),
     decoration: BoxDecoration(
-      color: const Color(0xff151d21),
+      color: _appSurface,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xff29383c)),
+      border: Border.all(color: _appOutline),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -5845,8 +6147,8 @@ class _RequestStatCard extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Color(0xffaebdc0),
+          style: TextStyle(
+            color: _appMuted,
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),
@@ -5907,7 +6209,7 @@ class _RequestListState extends State<RequestList> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
           children: [
             _AdminSectionHeading(
-              title: widget.incoming ? 'Incoming requests' : 'My requests',
+              title: widget.incoming ? 'Requests' : 'My requests',
               subtitle: widget.incoming
                   ? 'Review people requesting your donations.'
                   : 'Track requests through pickup.',
@@ -5922,7 +6224,7 @@ class _RequestListState extends State<RequestList> {
                         .where((r) => r['status'] == 'PENDING')
                         .length,
                     icon: Icons.hourglass_top_rounded,
-                    color: const Color(0xffffc66d),
+                    color: _appWarning,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -5933,7 +6235,7 @@ class _RequestListState extends State<RequestList> {
                         .where((r) => r['status'] == 'ACCEPTED')
                         .length,
                     icon: Icons.local_shipping_outlined,
-                    color: const Color(0xff20dfbd),
+                    color: _appPrimary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -5944,7 +6246,7 @@ class _RequestListState extends State<RequestList> {
                         .where((r) => r['status'] == 'COMPLETED')
                         .length,
                     icon: Icons.task_alt_rounded,
-                    color: const Color(0xff7bd89c),
+                    color: _appSuccess,
                   ),
                 ),
               ],
@@ -5996,6 +6298,35 @@ class _RequestListState extends State<RequestList> {
             ...rows.map((x) {
               final r = Map<String, dynamic>.from(x);
               final status = r['status'];
+              final imagePaths = (r['donationImageUrls'] as List? ?? const [])
+                  .whereType<String>()
+                  .where((path) => path.isNotEmpty)
+                  .toList();
+              final imageUrl = imagePaths.isEmpty
+                  ? null
+                  : Uri.parse(Api.instance.dio.options.baseUrl)
+                        .resolve(imagePaths.first)
+                        .toString();
+              Widget requestThumbnail() {
+                Widget fallback() => Container(
+                  width: 54,
+                  height: 54,
+                  color: _appPrimaryContainer,
+                  child: Icon(
+                    Icons.volunteer_activism_rounded,
+                    color: _appPrimary,
+                  ),
+                );
+                if (imageUrl == null) return fallback();
+                return Image.network(
+                  imageUrl,
+                  width: 54,
+                  height: 54,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => fallback(),
+                );
+              }
+
               return Card(
                 child: Padding(
                   padding: const EdgeInsets.all(15),
@@ -6003,54 +6334,53 @@ class _RequestListState extends State<RequestList> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: const Color(0xff123a34),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            child: const Icon(
-                              Icons.volunteer_activism_rounded,
-                              color: Color(0xff20dfbd),
-                            ),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(15),
+                            child: requestThumbnail(),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  r['donationTitle'] ?? 'Donation',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                InkWell(
-                                  onTap: () => openProfile(
-                                    widget.incoming
-                                        ? r['recipientId']
-                                        : r['donorId'],
-                                  ),
-                                  child: Text(
-                                    '${widget.incoming ? (r['recipientName'] ?? 'Recipient') : (r['donorName'] ?? 'Donor')} · ${r['quantity'] ?? 1} item(s)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xff9eafb2),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              r['donationTitle'] ?? 'Donation',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline_rounded,
+                            size: 16,
+                            color: _appMuted,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => openProfile(
+                                widget.incoming
+                                    ? r['recipientId']
+                                    : r['donorId'],
+                              ),
+                              child: Text(
+                                '${widget.incoming ? (r['recipientName'] ?? 'Recipient') : (r['donorName'] ?? 'Donor')} · ${r['quantity'] ?? 1} item(s)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: _appMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           _requestStatusBadge(status?.toString() ?? 'PENDING'),
                         ],
                       ),
@@ -6068,14 +6398,14 @@ class _RequestListState extends State<RequestList> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: const Color(0xff202b2f),
+                            color: _appSurface,
                             borderRadius: BorderRadius.circular(13),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.location_on_outlined,
-                                color: Color(0xff20dfbd),
+                                color: _appPrimary,
                                 size: 18,
                               ),
                               const SizedBox(width: 8),
@@ -6084,9 +6414,9 @@ class _RequestListState extends State<RequestList> {
                                   r['pickupAddress'].toString(),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xffd3dfdf),
+                                    color: _appText,
                                   ),
                                 ),
                               ),
@@ -6439,9 +6769,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                 ),
                           ),
                           const SizedBox(height: 3),
-                          const Text(
+                          Text(
                             'Keep the good things moving.',
-                            style: TextStyle(color: Color(0xff9eafb2)),
+                            style: TextStyle(color: _appMuted),
                           ),
                         ],
                       ),
@@ -6452,24 +6782,24 @@ class _ConversationsPageState extends State<ConversationsPage> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xff153a36),
+                        color: _appPrimaryContainer,
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.mark_chat_unread_rounded,
                             size: 15,
-                            color: Color(0xff20dfbd),
+                            color: _appPrimary,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             '$unreadTotal unread',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xff20dfbd),
+                              color: _appPrimary,
                             ),
                           ),
                         ],
@@ -6541,8 +6871,6 @@ class _ConversationsPageState extends State<ConversationsPage> {
                             ?.toString();
                         final preview = kind == 'VOICE'
                             ? 'Voice message'
-                            : kind == 'LOCATION'
-                            ? 'Shared a location'
                             : lastMessage?.isNotEmpty == true
                             ? lastMessage!
                             : 'Start a conversation';
@@ -6581,10 +6909,10 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                             width: 13,
                                             height: 13,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xff20dfbd),
+                                              color: _appPrimary,
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                color: const Color(0xff151d21),
+                                                color: _appSurface,
                                                 width: 2,
                                               ),
                                             ),
@@ -6624,8 +6952,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 color: unread > 0
-                                                    ? const Color(0xff20dfbd)
-                                                    : const Color(0xff819295),
+                                                    ? _appPrimary
+                                                    : _appMuted,
                                                 fontWeight: unread > 0
                                                     ? FontWeight.w700
                                                     : FontWeight.w500,
@@ -6636,10 +6964,10 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                         const SizedBox(height: 4),
                                         Row(
                                           children: [
-                                            const Icon(
+                                            Icon(
                                               Icons.volunteer_activism_outlined,
                                               size: 13,
-                                              color: Color(0xff20dfbd),
+                                              color: _appPrimary,
                                             ),
                                             const SizedBox(width: 5),
                                             Expanded(
@@ -6649,9 +6977,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                                     'Community chat',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 11,
-                                                  color: Color(0xff9eafb2),
+                                                  color: _appMuted,
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
@@ -6661,17 +6989,13 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                         const SizedBox(height: 7),
                                         Row(
                                           children: [
-                                            if (kind == 'VOICE' ||
-                                                kind == 'LOCATION') ...[
+                                            if (kind == 'VOICE') ...[
                                               Icon(
-                                                kind == 'VOICE'
-                                                    ? Icons.mic_none_rounded
-                                                    : Icons
-                                                          .location_on_outlined,
+                                                Icons.mic_none_rounded,
                                                 size: 14,
                                                 color: unread > 0
-                                                    ? const Color(0xff20dfbd)
-                                                    : const Color(0xff91a2a5),
+                                                    ? _appPrimary
+                                                    : _appMuted,
                                               ),
                                               const SizedBox(width: 5),
                                             ],
@@ -6683,8 +7007,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                                 style: TextStyle(
                                                   fontSize: 12,
                                                   color: unread > 0
-                                                      ? const Color(0xffe1ecea)
-                                                      : const Color(0xffa3b0b3),
+                                                      ? _appText
+                                                      : _appMuted,
                                                   fontWeight: unread > 0
                                                       ? FontWeight.w700
                                                       : FontWeight.w400,
@@ -6702,8 +7026,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                                       horizontal: 6,
                                                       vertical: 3,
                                                     ),
-                                                decoration: const BoxDecoration(
-                                                  color: Color(0xff20dfbd),
+                                                decoration: BoxDecoration(
+                                                  color: _appPrimary,
                                                   shape: BoxShape.circle,
                                                 ),
                                                 child: Text(
@@ -6711,8 +7035,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                                       ? '99+'
                                                       : '$unread',
                                                   textAlign: TextAlign.center,
-                                                  style: const TextStyle(
-                                                    color: Color(0xff071512),
+                                                  style: TextStyle(
+                                                    color: _appOnPrimary,
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w900,
                                                   ),
@@ -6724,9 +7048,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  const Icon(
+                                  Icon(
                                     Icons.chevron_right_rounded,
-                                    color: Color(0xff829497),
+                                    color: _appMuted,
                                   ),
                                 ],
                               ),
@@ -6759,13 +7083,11 @@ class _ConversationsPageState extends State<ConversationsPage> {
       selected: selected,
       showCheckmark: false,
       onSelected: (_) => setState(() => unreadOnly = unread),
-      selectedColor: const Color(0xff20dfbd),
-      backgroundColor: const Color(0xff151d21),
-      side: BorderSide(
-        color: selected ? const Color(0xff20dfbd) : const Color(0xff29383c),
-      ),
+      selectedColor: _appPrimary,
+      backgroundColor: _appSurface,
+      side: BorderSide(color: selected ? _appPrimary : _appOutline),
       labelStyle: TextStyle(
-        color: selected ? const Color(0xff071512) : const Color(0xffbdc9ca),
+        color: selected ? _appOnPrimary : _appMuted,
         fontWeight: FontWeight.w700,
       ),
     );
@@ -6869,10 +7191,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
             const SizedBox(height: 18),
             Card(
               child: ListTile(
-                leading: const Icon(
-                  Icons.star_rounded,
-                  color: Color(0xffffc66d),
-                ),
+                leading: Icon(Icons.star_rounded, color: _appWarning),
                 title: Text(
                   '${(profile['averageRating'] as num? ?? 0).toStringAsFixed(1)} / 5',
                 ),
@@ -6978,11 +7297,7 @@ class _ProfileReviewsState extends State<ProfileReviews> {
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                         ),
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 18,
-                          color: Color(0xffffc66d),
-                        ),
+                        Icon(Icons.star_rounded, size: 18, color: _appWarning),
                         Text(
                           '${r['score'] ?? 0}/5',
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -6992,10 +7307,7 @@ class _ProfileReviewsState extends State<ProfileReviews> {
                     const SizedBox(height: 4),
                     Text(
                       r['donationTitle']?.toString() ?? 'Completed pickup',
-                      style: const TextStyle(
-                        color: Color(0xff9eafb2),
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: _appMuted, fontSize: 12),
                     ),
                     if ((r['review']?.toString().trim().isNotEmpty ??
                         false)) ...[
@@ -7005,10 +7317,7 @@ class _ProfileReviewsState extends State<ProfileReviews> {
                     const SizedBox(height: 5),
                     Text(
                       r['createdAt']?.toString().split('T').first ?? '',
-                      style: const TextStyle(
-                        color: Color(0xff829497),
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: _appMuted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -7189,14 +7498,6 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
       ),
-      const SizedBox(height: 12),
-      TextButton.icon(
-        onPressed: uploading ? null : changePhoto,
-        icon: const Icon(Icons.photo_camera_back_outlined),
-        label: Text(
-          uploading ? 'Uploading photo…' : 'Add or change profile photo',
-        ),
-      ),
       Text(
         user['name'] ?? '',
         textAlign: TextAlign.center,
@@ -7212,16 +7513,233 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       const SizedBox(height: 20),
       ProfileReviews(userId: (user['id'] as num?)?.toInt() ?? 0),
-      const SizedBox(height: 16),
-      OutlinedButton.icon(
-        onPressed: () => Navigator.push<void>(
-          context,
-          MaterialPageRoute(builder: (_) => const SecurityQuestionsSetupPage()),
-        ),
-        icon: const Icon(Icons.lock_reset_outlined),
-        label: const Text('Set or update password recovery answers'),
-      ),
     ],
+  );
+}
+
+class ThemeOptionsPage extends StatelessWidget {
+  const ThemeOptionsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('App appearance')),
+    body: AnimatedBuilder(
+      animation: ShareKindThemeController.instance,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            'Choose your colors',
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Your choice is saved on this device and works for every account role.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 18),
+          for (final option in ShareKindTheme.options)
+            _ThemeOptionTile(
+              theme: option,
+              selected:
+                  ShareKindThemeController.instance.selected.id == option.id,
+              onTap: () => ShareKindThemeController.instance.choose(option),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class ChangePasswordPage extends StatefulWidget {
+  const ChangePasswordPage({super.key});
+
+  @override
+  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+}
+
+class _ChangePasswordPageState extends State<ChangePasswordPage> {
+  final currentPassword = TextEditingController();
+  final newPassword = TextEditingController();
+  final confirmPassword = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    currentPassword.dispose();
+    newPassword.dispose();
+    confirmPassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (currentPassword.text.isEmpty) {
+      setState(() => error = 'Enter your current password.');
+      return;
+    }
+    if (newPassword.text.length < 10 || newPassword.text.length > 72) {
+      setState(
+        () => error = 'Choose a new password between 10 and 72 characters.',
+      );
+      return;
+    }
+    if (newPassword.text != confirmPassword.text) {
+      setState(() => error = 'The new passwords do not match.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await Api.instance.dio.put(
+        '/auth/password',
+        data: {
+          'currentPassword': currentPassword.text,
+          'newPassword': newPassword.text,
+        },
+      );
+      if (!mounted) return;
+      snack(context, 'Your password has been updated.');
+      Navigator.pop(context);
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      setState(
+        () => error = exception.response?.data is Map
+            ? exception.response?.data['message']?.toString() ??
+                  'Could not update your password.'
+            : 'Cannot reach the server.',
+      );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Change password')),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(
+          'Keep your account secure',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Enter your current password, then choose a new one with at least 10 characters.',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          controller: currentPassword,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Current password',
+            prefixIcon: Icon(Icons.lock_outline_rounded),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: newPassword,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'New password',
+            prefixIcon: Icon(Icons.key_rounded),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: confirmPassword,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Confirm new password',
+            prefixIcon: Icon(Icons.verified_user_outlined),
+          ),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: busy ? null : save,
+          icon: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.check_rounded),
+          label: Text(busy ? 'Updating…' : 'Update password'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  const _ThemeOptionTile({
+    required this.theme,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ShareKindTheme theme;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 11),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(
+        color: selected ? theme.primary : Theme.of(context).dividerColor,
+        width: selected ? 2 : 1,
+      ),
+    ),
+    child: ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+      leading: Container(
+        width: 52,
+        height: 42,
+        decoration: BoxDecoration(
+          color: theme.background,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.primary.withValues(alpha: .45)),
+        ),
+        child: Center(
+          child: Container(
+            width: 31,
+            height: 19,
+            decoration: BoxDecoration(
+              color: theme.primary,
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        ),
+      ),
+      title: Text(
+        theme.name,
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text(theme.description),
+      trailing: selected
+          ? Icon(Icons.check_circle, color: theme.primary)
+          : Icon(Icons.circle_outlined, color: Theme.of(context).hintColor),
+    ),
   );
 }
 
@@ -7502,8 +8020,8 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
             children: [
               Text(
                 'STEP ${step + 1} OF 3',
-                style: const TextStyle(
-                  color: Color(0xff20dfbd),
+                style: TextStyle(
+                  color: _appPrimary,
                   fontSize: 11,
                   letterSpacing: 1.1,
                   fontWeight: FontWeight.w800,
@@ -7532,7 +8050,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
                 0 => 'Enter the username you use to sign in.',
                 1 => 'Answer the four questions you set when creating your account.',
                 _ => 'Your answers were verified. Set and confirm your new password.',
-              }, style: const TextStyle(color: Color(0xff9eafb2))),
+              }, style: TextStyle(color: _appMuted)),
               const SizedBox(height: 18),
               if (step == 0)
                 TextField(
@@ -7682,10 +8200,10 @@ class _AdminPageState extends State<AdminPage> {
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xff21483a), Color(0xff192823)],
+                  colors: [_appPrimaryContainer, _appSurface],
                 ),
               ),
               child: Row(
@@ -7694,10 +8212,10 @@ class _AdminPageState extends State<AdminPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'ADMIN CONSOLE',
                           style: TextStyle(
-                            color: Color(0xffa7d8bf),
+                            color: _appPrimary,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.4,
                             fontSize: 11,
@@ -7709,15 +8227,13 @@ class _AdminPageState extends State<AdminPage> {
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                                color: _appText,
                               ),
                         ),
                         const SizedBox(height: 5),
                         Text(
                           'Monitor activity and keep listings moving.',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: .78),
-                          ),
+                          style: TextStyle(color: _appMuted),
                         ),
                       ],
                     ),
@@ -8095,9 +8611,9 @@ class _UsersPageState extends State<UsersPage> {
                       ),
                       const SizedBox(height: 5),
                       if (changes.isEmpty)
-                        const Text(
+                        Text(
                           'Role changes will be recorded here.',
-                          style: TextStyle(color: Color(0xff9eafb2)),
+                          style: TextStyle(color: _appMuted),
                         )
                       else
                         ...changes.take(5).map((change) {
@@ -8109,7 +8625,7 @@ class _UsersPageState extends State<UsersPage> {
                               promoted
                                   ? Icons.admin_panel_settings_outlined
                                   : Icons.manage_accounts_outlined,
-                              color: const Color(0xff20dfbd),
+                              color: _appPrimary,
                             ),
                             title: Text(
                               '${change['actorName'] ?? 'Admin'} ${promoted ? 'made' : 'changed'} ${change['targetName'] ?? 'a user'} ${promoted ? 'an app admin' : 'to ${pretty(change['newRole']?.toString() ?? 'USER')}'}',
@@ -8198,13 +8714,13 @@ class _UsersPageState extends State<UsersPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CircleAvatar(
-                      backgroundColor: const Color(0xff244437),
+                      backgroundColor: _appPrimaryContainer,
                       child: Text(
                         (user['name']?.toString().isNotEmpty ?? false)
                             ? user['name'].toString()[0].toUpperCase()
                             : '?',
-                        style: const TextStyle(
-                          color: Color(0xffa7e3c4),
+                        style: TextStyle(
+                          color: _appPrimary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -8262,23 +8778,20 @@ class _UsersPageState extends State<UsersPage> {
                       ),
                     ),
                     if ((user['id'] as num?)?.toInt() == Api.instance.userId)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(8),
                         child: Icon(
                           Icons.admin_panel_settings_outlined,
-                          color: Color(0xff20dfbd),
+                          color: _appPrimary,
                         ),
                       )
                     else if (user['status'] == 'BANNED' &&
                         user['role'] != 'ADMIN')
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(8),
                         child: Tooltip(
                           message: 'Permanently banned',
-                          child: Icon(
-                            Icons.gavel_rounded,
-                            color: Color(0xffff8794),
-                          ),
+                          child: Icon(Icons.gavel_rounded, color: _appError),
                         ),
                       )
                     else
@@ -8517,7 +9030,7 @@ class _AdminDonationsPageState extends State<AdminDonationsPage> {
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: const Color(0xff123a34),
+                            color: _appPrimaryContainer,
                             borderRadius: BorderRadius.circular(13),
                           ),
                           child: Icon(
@@ -8931,30 +9444,67 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                         child: Text(report['details'].toString()),
                       ),
                     const SizedBox(height: 12),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        if (report['status'] == 'OPEN')
-                          OutlinedButton(
-                            onPressed: () =>
-                                _setReportStatus(report['id'], 'REVIEWED'),
-                            child: const Text('Mark reviewed'),
+                    if (report['reportedUserId'] != null) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openReportedChat(report),
+                          icon: const Icon(Icons.forum_outlined),
+                          label: const Text('Open reported conversation'),
+                        ),
+                      ),
+                      if (report['reportedUserRole'] != 'ADMIN' &&
+                          report['reportedUserStatus'] != 'BANNED') ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.tonalIcon(
+                            onPressed: () => _banReportedUser(report),
+                            icon: const Icon(Icons.gavel_rounded),
+                            label: const Text('Ban reported account'),
+                            style: FilledButton.styleFrom(
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .error,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .error
+                                  .withValues(alpha: .12),
+                            ),
                           ),
-                        if (report['status'] != 'RESOLVED')
-                          FilledButton.tonal(
-                            onPressed: () =>
-                                _setReportStatus(report['id'], 'RESOLVED'),
-                            child: const Text('Resolve'),
-                          ),
-                        if (report['status'] != 'DISMISSED')
-                          TextButton(
-                            onPressed: () =>
-                                _setReportStatus(report['id'], 'DISMISSED'),
-                            child: const Text('Dismiss'),
-                          ),
+                        ),
                       ],
+                    ],
+                    const SizedBox(height: 12),
+                    const Divider(height: 1),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: report['status']?.toString() ?? 'OPEN',
+                      decoration: const InputDecoration(
+                        labelText: 'Update report status',
+                        prefixIcon: Icon(Icons.tune_rounded),
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'OPEN', child: Text('Open')),
+                        DropdownMenuItem(
+                          value: 'REVIEWED',
+                          child: Text('Reviewed'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'RESOLVED',
+                          child: Text('Resolved'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'DISMISSED',
+                          child: Text('Dismissed'),
+                        ),
+                      ],
+                      onChanged: (status) {
+                        if (status != null && status != report['status']) {
+                          _setReportStatus(report['id'], status);
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -8965,6 +9515,57 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
       );
     },
   );
+
+  Future<void> _openReportedChat(Map<String, dynamic> report) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => AdminReportedChatPage(report: report),
+      ),
+    );
+  }
+
+  Future<void> _banReportedUser(Map<String, dynamic> report) async {
+    final userId = (report['reportedUserId'] as num?)?.toInt();
+    if (userId == null || report['reportedUserRole'] == 'ADMIN') return;
+    final name = report['reportedUserName']?.toString() ?? 'this account';
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Permanently ban this person?'),
+        content: Text(
+          '$name will lose access. Their listings will be hidden and open requests cancelled. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Ban permanently'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirm != true) return;
+    try {
+      await Api.instance.dio.patch(
+        '/admin/users/$userId/status',
+        data: {'status': 'BANNED'},
+      );
+      if (!mounted) return;
+      snack(context, '$name was permanently banned.');
+      setState(() => future = load());
+    } on DioException catch (error) {
+      if (!mounted) return;
+      snack(
+        context,
+        error.response?.data?['message']?.toString() ??
+            'Could not ban this person.',
+      );
+    }
+  }
 
   Future<void> _setReportStatus(dynamic id, String status) async {
     try {
@@ -8987,6 +9588,343 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
         );
       }
     }
+  }
+}
+
+class AdminReportedChatPage extends StatefulWidget {
+  const AdminReportedChatPage({super.key, required this.report});
+  final Map<String, dynamic> report;
+
+  @override
+  State<AdminReportedChatPage> createState() => _AdminReportedChatPageState();
+}
+
+class _AdminReportedChatPageState extends State<AdminReportedChatPage> {
+  late Future<dynamic> future;
+
+  @override
+  void initState() {
+    super.initState();
+    future = _load();
+  }
+
+  Future<dynamic> _load() async =>
+      (await Api.instance.dio.get('/admin/reports/${widget.report['id']}/chat'))
+          .data;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Reported chat')),
+    body: FutureBuilder<dynamic>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return ErrorPane(onRetry: () => setState(() => future = _load()));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final messages = (snapshot.data as List)
+            .map((raw) => Map<String, dynamic>.from(raw as Map))
+            .toList();
+        if (messages.isEmpty) {
+          return const EmptyPane(
+            title: 'No conversation found',
+            subtitle: 'There are no saved messages between the reporter and this person.',
+          );
+        }
+        final reporter =
+            widget.report['reporterName']?.toString() ?? 'Reporter';
+        final reported =
+            widget.report['reportedUserName']?.toString() ?? 'Reported person';
+        final reporterId = (widget.report['reporterId'] as num?)?.toInt();
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).dividerColor
+                        .withValues(alpha: .55),
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 19,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'REPORT REVIEW',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Spacer(),
+                      _AdminTag(
+                        label: pretty(
+                          widget.report['status']?.toString() ?? 'OPEN',
+                        ),
+                        icon: Icons.flag_outlined,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ChatParticipant(
+                          name: reporter,
+                          label: 'Reporter',
+                          icon: Icons.person_outline,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Icon(
+                          Icons.swap_horiz_rounded,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Expanded(
+                        child: _ChatParticipant(
+                          name: reported,
+                          label: 'Reported person',
+                          icon: Icons.flag_outlined,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if ((widget.report['details']?.toString().trim().isNotEmpty ??
+                      false)) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest
+                            .withValues(alpha: .48),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        widget.report['details'].toString(),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                children: [
+                  Text(
+                    'Conversation',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${messages.length} messages',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 22),
+                itemCount: messages.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => _AdminTranscriptBubble(
+                  message: messages[index],
+                  isReporter:
+                      (messages[index]['senderId'] as num?)?.toInt() ==
+                      reporterId,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _ChatParticipant extends StatelessWidget {
+  const _ChatParticipant({
+    required this.name,
+    required this.label,
+    required this.icon,
+  });
+  final String name;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      CircleAvatar(
+        radius: 19,
+        backgroundColor: Theme.of(context).colorScheme.primary
+            .withValues(alpha: .14),
+        child: Icon(
+          icon,
+          size: 19,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+      const SizedBox(width: 9),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _AdminTranscriptBubble extends StatelessWidget {
+  const _AdminTranscriptBubble({
+    required this.message,
+    required this.isReporter,
+  });
+  final Map<String, dynamic> message;
+  final bool isReporter;
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = message['kind']?.toString() ?? 'TEXT';
+    final body = message['body']?.toString().trim() ?? '';
+    final attachment = switch (kind) {
+      'IMAGE' => (Icons.image_outlined, 'Image attachment'),
+      'VOICE' => (Icons.mic_none_rounded, 'Voice message'),
+      'LOCATION' => (Icons.location_on_outlined, 'Shared a location'),
+      _ => (null, body),
+    };
+    final timestamp = DateTime.tryParse(message['createdAt']?.toString() ?? '')
+        ?.toLocal();
+    final time = timestamp == null
+        ? ''
+        : '${timestamp.hour % 12 == 0 ? 12 : timestamp.hour % 12}:${timestamp.minute.toString().padLeft(2, '0')} ${timestamp.hour >= 12 ? 'PM' : 'AM'}';
+    final theme = Theme.of(context);
+    final bubbleColor = isReporter
+        ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: .72)
+        : theme.colorScheme.primary.withValues(alpha: .14);
+    return Align(
+      alignment: isReporter ? Alignment.centerLeft : Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .84,
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
+          decoration: BoxDecoration(
+            color: bubbleColor,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(isReporter ? 5 : 18),
+              bottomRight: Radius.circular(isReporter ? 18 : 5),
+            ),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: .4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message['senderName']?.toString() ??
+                    (isReporter ? 'Reporter' : 'Reported person'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (attachment.$1 != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      attachment.$1,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      attachment.$2,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  attachment.$2.isEmpty ? 'Message' : attachment.$2,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              const SizedBox(height: 5),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (message['edited'] == true) ...[
+                      Text(
+                        'edited',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      time,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -9158,12 +10096,34 @@ class _ChatbotPageState extends State<ChatbotPage> {
   final scroll = ScrollController();
   final List<Map<String, String>> messages = [];
   bool busy = false;
-  final suggestions = const [
-    ('Show my requests', Icons.inventory_2_outlined),
-    ('What is available near me?', Icons.location_searching_rounded),
-    ('How do I post an item?', Icons.add_box_outlined),
-    ('How do reviews work?', Icons.star_outline_rounded),
-  ];
+  List<(String, IconData)> get suggestions => switch (Api.instance.role) {
+    'DONOR' => const [
+      ('Show my requests', Icons.inbox_outlined),
+      ('How do I create a donation listing?', Icons.add_box_outlined),
+      ('How do I arrange a safe pickup?', Icons.handshake_outlined),
+      ('How do reviews work?', Icons.star_outline_rounded),
+    ],
+    'ADMIN' => const [
+      ('How do I review user reports?', Icons.flag_outlined),
+      ('How do I suspend or ban an account?', Icons.block_outlined),
+      ('How do I manage listings?', Icons.inventory_2_outlined),
+      (
+        'How do I make another user an admin?',
+        Icons.admin_panel_settings_outlined,
+      ),
+    ],
+    _ => const [
+      ('What items are available near me?', Icons.location_searching_rounded),
+      ('Show my request status', Icons.inventory_2_outlined),
+      ('How do I request an item?', Icons.volunteer_activism_outlined),
+      ('How can I message a donor?', Icons.chat_bubble_outline_rounded),
+    ],
+  };
+  String get welcomeQuestion => switch (Api.instance.role) {
+    'DONOR' => 'What can I help you share?',
+    'ADMIN' => 'What would you like to manage?',
+    _ => 'What are you looking for?',
+  };
 
   void startNewChat() {
     FocusScope.of(context).unfocus();
@@ -9240,16 +10200,13 @@ class _ChatbotPageState extends State<ChatbotPage> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: const Color(0xff20dfbd).withValues(alpha: .14),
+              color: _appPrimary.withValues(alpha: .14),
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(
-              Icons.smart_toy_rounded,
-              color: Color(0xff20dfbd),
-            ),
+            child: Icon(Icons.smart_toy_rounded, color: _appPrimary),
           ),
           const SizedBox(width: 10),
-          const Column(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -9258,7 +10215,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
               ),
               Text(
                 'Live help for your account',
-                style: TextStyle(fontSize: 11, color: Color(0xff9eafb2)),
+                style: TextStyle(fontSize: 11, color: _appMuted),
               ),
             ],
           ),
@@ -9283,16 +10240,16 @@ class _ChatbotPageState extends State<ChatbotPage> {
                     Container(
                       padding: const EdgeInsets.all(21),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xff16453c), Color(0xff172329)],
+                          colors: [_appPrimaryContainer, _appSurface],
                         ),
                         borderRadius: BorderRadius.circular(25),
-                        border: Border.all(color: const Color(0xff2b6659)),
-                        boxShadow: const [
+                        border: Border.all(color: _appOutline),
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x2613d6b2),
+                            color: _appPrimary.withValues(alpha: .15),
                             blurRadius: 24,
                             offset: Offset(0, 10),
                           ),
@@ -9307,30 +10264,30 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                 width: 50,
                                 height: 50,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xff20dfbd),
+                                  color: _appPrimary,
                                   borderRadius: BorderRadius.circular(17),
-                                  boxShadow: const [
+                                  boxShadow: [
                                     BoxShadow(
-                                      color: Color(0x4420dfbd),
+                                      color: _appPrimary.withValues(alpha: .27),
                                       blurRadius: 18,
                                     ),
                                   ],
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.smart_toy_rounded,
                                   size: 28,
-                                  color: Color(0xff0c1916),
+                                  color: _appSurface,
                                 ),
                               ),
                               const SizedBox(width: 13),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       'SHAREKIND HELPER',
                                       style: TextStyle(
-                                        color: Color(0xff65ead2),
+                                        color: _appPrimary,
                                         fontSize: 10,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: 1.1,
@@ -9340,7 +10297,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                     Text(
                                       'Here for your next step',
                                       style: TextStyle(
-                                        color: Color(0xffd9e8e5),
+                                        color: _appText,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -9348,16 +10305,12 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                   ],
                                 ),
                               ),
-                              const Icon(
-                                Icons.circle,
-                                size: 9,
-                                color: Color(0xff62e7a1),
-                              ),
+                              Icon(Icons.circle, size: 9, color: _appPrimary),
                             ],
                           ),
                           const SizedBox(height: 22),
                           Text(
-                            'What can I help you with?',
+                            welcomeQuestion,
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.w900,
@@ -9365,21 +10318,18 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                 ),
                           ),
                           const SizedBox(height: 7),
-                          const Text(
+                          Text(
                             'Get help with listings, requests, pickup, and using ShareKind.',
-                            style: TextStyle(
-                              color: Color(0xffb6c7c7),
-                              height: 1.45,
-                            ),
+                            style: TextStyle(color: _appMuted, height: 1.45),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 23),
-                    const Text(
+                    Text(
                       'QUICK HELP',
                       style: TextStyle(
-                        color: Color(0xff8fa4a5),
+                        color: _appMuted,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2,
@@ -9397,7 +10347,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                             return SizedBox(
                               width: cardWidth,
                               child: Material(
-                                color: const Color(0xff151d21),
+                                color: _appSurface,
                                 borderRadius: BorderRadius.circular(17),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(17),
@@ -9409,9 +10359,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                     padding: const EdgeInsets.all(13),
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(17),
-                                      border: Border.all(
-                                        color: const Color(0xff29383c),
-                                      ),
+                                      border: Border.all(color: _appOutline),
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
@@ -9421,7 +10369,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                       children: [
                                         Icon(
                                           suggestion.$2,
-                                          color: const Color(0xff20dfbd),
+                                          color: _appPrimary,
                                           size: 20,
                                         ),
                                         const SizedBox(height: 11),
@@ -9453,13 +10401,13 @@ class _ChatbotPageState extends State<ChatbotPage> {
                   itemCount: messages.length + (busy ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (busy && index == messages.length) {
-                      return const Padding(
+                      return Padding(
                         padding: EdgeInsets.only(top: 8, left: 3),
                         child: Row(
                           children: [
                             Icon(
                               Icons.smart_toy_rounded,
-                              color: Color(0xff20dfbd),
+                              color: _appPrimary,
                               size: 19,
                             ),
                             SizedBox(width: 8),
@@ -9471,7 +10419,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                             SizedBox(width: 9),
                             Text(
                               'Thinking…',
-                              style: TextStyle(color: Color(0xff9eafb2)),
+                              style: TextStyle(color: _appMuted),
                             ),
                           ],
                         ),
@@ -9492,13 +10440,13 @@ class _ChatbotPageState extends State<ChatbotPage> {
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: const Color(0xff153a34),
+                                color: _appPrimaryContainer,
                                 borderRadius: BorderRadius.circular(11),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.smart_toy_rounded,
                                 size: 17,
-                                color: Color(0xff20dfbd),
+                                color: _appPrimary,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -9518,9 +10466,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                   child: Text(
                                     mine ? 'YOU' : 'SHAREKIND HELPER',
                                     style: TextStyle(
-                                      color: mine
-                                          ? const Color(0xff9eafb2)
-                                          : const Color(0xff62d9c5),
+                                      color: mine ? _appMuted : _appPrimary,
                                       fontSize: 9,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: .8,
@@ -9533,14 +10479,10 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                     vertical: 12,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: mine
-                                        ? const Color(0xff138f7a)
-                                        : const Color(0xff192327),
+                                    color: mine ? _appPrimary : _appSurface,
                                     border: mine
                                         ? null
-                                        : Border.all(
-                                            color: const Color(0xff29383c),
-                                          ),
+                                        : Border.all(color: _appOutline),
                                     borderRadius: BorderRadius.only(
                                       topLeft: const Radius.circular(19),
                                       topRight: const Radius.circular(19),
@@ -9556,9 +10498,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                     message['text'] ?? '',
                                     style: TextStyle(
                                       height: 1.45,
-                                      color: mine
-                                          ? Colors.white
-                                          : const Color(0xffe2ecea),
+                                      color: mine ? _appOnPrimary : _appText,
                                     ),
                                   ),
                                 ),
@@ -9571,16 +10511,14 @@ class _ChatbotPageState extends State<ChatbotPage> {
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: const Color(0xff173a35),
+                                color: _appPrimaryContainer,
                                 borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                  color: const Color(0xff23675b),
-                                ),
+                                border: Border.all(color: _appOutline),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.person_rounded,
                                 size: 17,
-                                color: Color(0xff8de8d8),
+                                color: _appPrimary,
                               ),
                             ),
                           ],
@@ -9610,18 +10548,18 @@ class _ChatbotPageState extends State<ChatbotPage> {
                         size: 19,
                       ),
                       filled: true,
-                      fillColor: const Color(0xff151d21),
+                      fillColor: _appSurface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 13,
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
-                        borderSide: const BorderSide(color: Color(0xff29383c)),
+                        borderSide: BorderSide(color: _appOutline),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
-                        borderSide: const BorderSide(color: Color(0xff29383c)),
+                        borderSide: BorderSide(color: _appOutline),
                       ),
                     ),
                   ),
@@ -9631,8 +10569,8 @@ class _ChatbotPageState extends State<ChatbotPage> {
                   tooltip: 'Send message',
                   onPressed: busy || input.text.trim().isEmpty ? null : send,
                   style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xff20dfbd),
-                    foregroundColor: const Color(0xff0a1714),
+                    backgroundColor: _appPrimary,
+                    foregroundColor: _appOnPrimary,
                     fixedSize: const Size(50, 50),
                   ),
                   icon: Icon(
@@ -9674,7 +10612,11 @@ class EmptyPane extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.volunteer_activism, size: 52, color: Colors.grey),
+        Icon(
+          Icons.volunteer_activism,
+          size: 52,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
         Text(title, style: Theme.of(context).textTheme.titleLarge),
         Text(subtitle),
       ],
@@ -9691,8 +10633,9 @@ String pretty(String s) => s
 Future<void> _reportPerson(
   BuildContext context,
   int userId,
-  String name,
-) async {
+  String name, {
+  int? conversationId,
+}) async {
   String reason = 'OTHER';
   final details = TextEditingController();
   final submit = await showDialog<bool>(
@@ -9752,6 +10695,7 @@ Future<void> _reportPerson(
           'reportedUserId': userId,
           'reason': reason,
           'details': details.text.trim(),
+          if (conversationId != null) 'conversationId': conversationId,
         },
       );
       if (context.mounted)

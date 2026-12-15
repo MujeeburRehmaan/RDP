@@ -60,14 +60,18 @@ if ($health.status -ne 'UP') {
 }
 
 try {
-    $rule = Get-NetFirewallRule -DisplayName 'ShareKind backend 8080' -ErrorAction SilentlyContinue |
+    $rules = Get-NetFirewallRule -DisplayName 'ShareKind backend 8080' -ErrorAction SilentlyContinue |
         Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' }
-    if (-not $rule) {
+    if ($rules) {
+        $rules | Set-NetFirewallRule -Profile Any -Action Allow -Enabled True -ErrorAction Stop
+        $rules | Get-NetFirewallAddressFilter |
+            Set-NetFirewallAddressFilter -RemoteAddress LocalSubnet -ErrorAction Stop
+    } else {
         New-NetFirewallRule -DisplayName 'ShareKind backend 8080' -Direction Inbound `
-            -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private -ErrorAction Stop | Out-Null
+            -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow -Profile Any -ErrorAction Stop | Out-Null
     }
 } catch {
-    Write-Warning 'Could not add the Windows Firewall rule automatically. Open PowerShell as Administrator and run: New-NetFirewallRule -DisplayName "ShareKind backend 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private'
+    Write-Warning 'Could not add the Windows Firewall rule automatically. Open PowerShell as Administrator and run: New-NetFirewallRule -DisplayName "ShareKind backend 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow -Profile Any'
 }
 
 $env:API_BASE_URL = "http://${wifiAddress}:8080/api"

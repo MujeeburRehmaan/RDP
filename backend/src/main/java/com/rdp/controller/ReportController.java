@@ -20,6 +20,8 @@ public class ReportController {
     }
     @GetMapping("/admin/reports") @PreAuthorize("hasRole('ADMIN')")
     public List<ReportView> all() { return reports.all(); }
+    @GetMapping("/admin/reports/{id}/chat") @PreAuthorize("hasRole('ADMIN')")
+    public List<MessageView> chat(@PathVariable Long id) { return reports.chat(id); }
     @PatchMapping("/admin/reports/{id}") @PreAuthorize("hasRole('ADMIN')")
     public ReportView update(@PathVariable Long id, @RequestParam ReportStatus status) { return reports.update(id, status); }
 }
