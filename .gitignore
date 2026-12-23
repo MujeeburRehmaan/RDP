@@ -16,3 +16,12 @@ google-services.json
 **/*.keystore
 *.iml
 Thumbs.db
+
+mobile/maptiler.env.json
+*.key
+gemini.model
+*.apk
+*.pid
+*.log
+/db/
+/sdk/

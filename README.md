@@ -29,3 +29,15 @@ Optional integrations and more detailed instructions are in docs/SETUP.md.
 ## Free cloud deployment
 
 See [deploy/README.md](deploy/README.md) for the single-server deployment setup, persistent MariaDB and upload storage, HTTPS, and building an APK that connects to the public API.
+
+## Maps and AI listing drafts
+
+Copy `mobile/maptiler.env.example.json` to `mobile/maptiler.env.json` and fill in your own MapTiler key. Use a client key suitable for distribution. The APK includes this key. Rebuild after changing it.
+
+From the mobile directory, replace PC_IP with the backend computer's Wi-Fi IPv4 address and run:
+
+    flutter build apk --debug --dart-define-from-file=maptiler.env.json --dart-define=API_BASE_URL=http://PC_IP:8080/api
+
+Recipients can open Google Maps for accepted requests with pickup coordinates. In-app directions use MapTiler.
+
+For donor listing drafts on Windows, run scripts\setup-gemini.ps1 from PowerShell. It checks Google model availability and saves an encrypted key for the current Windows user. Restart scripts\start-backend.ps1 to load it. For other environments set GEMINI_API_KEY and GEMINI_MODEL on the server only. Generate with AI sends the donor's notes to Google.
